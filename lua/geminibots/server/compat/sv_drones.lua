@@ -94,6 +94,63 @@ local STEAL_BLACKLIST = {
 -- Реестр управляемых дронов: [дрон] = бот-владелец (Player)
 local Managed = {}
 
+-- Публичный API для восприятия (sv_vision) и будущих расширений
+GeminiBots.Drones = GeminiBots.Drones or {}
+
+-- Занят ли дрон: за штурвалом пилот или его AI ведет бой (Buffer.Enemy
+-- ставится самим AI Drones Rewrite на каждый тик стрельбы)
+function GeminiBots.Drones:IsBusyDrone(dr)
+    if IsValid(dr:GetDriver()) then return true end
+    local enemy = dr.Buffer and dr.Buffer.Enemy
+    return IsValid(enemy)
+end
+
+-- Враждебен ли дрон боту: чужой, целый и занятый. Свободные дроны —
+-- не цели, их боты крадут (см. FindStealTarget)
+function GeminiBots.Drones:IsHostileDrone(bot, dr)
+    if dr.GeminiBotOwner ~= nil then return false end -- свой бот-сквад
+    local ok, destroyed = pcall(function() return dr:IsDroneDestroyed() end)
+    if ok and destroyed then return false end
+
+    if not self:IsBusyDrone(dr) then return false end
+
+    -- За штурвалом игрок: дрон враждебен ровно тогда, когда мы целились
+    -- бы в самого пилота (команды, режимы). Свой бот за штурвалом — не враг
+    local driver = dr:GetDriver()
+    if IsValid(driver) then
+        if GeminiBots.GetBot and GeminiBots:GetBot(driver) then return false end
+        return GeminiBots.Vision:IsValidTarget(bot, driver)
+    end
+
+    return true
+end
+
+-- Дополнить пул кандидатов бота занятыми чужими дронами в радиусе зрения.
+-- Свободных сюда не кладем: их боты воруют, а не отстреливают
+function GeminiBots.Drones:AllHostileDrones(bot, botPos, range, out)
+    local cfg = GeminiBots.Config
+    if not (cfg and cfg.Drones and cfg.Drones.AttackBusy) then return end
+
+    for _, dr in ipairs(ents.FindByClass("dronesrewrite_*")) do
+        if dr.IS_DRR
+            and dr.GeminiBotOwner == nil
+            and botPos:DistToSqr(dr:GetPos()) <= range * range
+            and self:IsHostileDrone(bot, dr) then
+            out[#out + 1] = dr
+        end
+    end
+end
+
+-- Синхронизация движкового здоровья с DRR: combat-логика ботов проверяет
+-- цель через Entity:Alive/Health, а дрон держит жизнь в своем HealthAmount
+-- и NWInt "Health". Без синка дрона нельзя «убедить» в том, что он жив
+local function SyncEngineHealth(drone)
+    pcall(function()
+        local hp = drone:GetNWInt("Health")
+        if hp and hp > 0 and drone.SetHealth then drone:SetHealth(hp) end
+    end)
+end
+
 -- Drones Rewrite загружен и база дрона зарегистрирована
 local function DRRReady()
     return DRONES_REWRITE ~= nil
@@ -199,11 +256,18 @@ local function SpawnDroneForBot(bot, class, role)
 
     drone.GeminiBotOwner = ply
     InstallRoleModules(drone, role)
+    SyncEngineHealth(drone)
     return drone
 end
 
--- Сервис одного дрона: топливо и патроны (pcall: поля не у всех дронов)
+-- Сервис одного дрона: движковое HP всегда, топливо и патроны — по тогглу
+-- (pcall: поля не у всех дронов)
 local function MaintainDrone(drone)
+    SyncEngineHealth(drone)
+
+    local cfg = GeminiBots.Config
+    if not (cfg and cfg.Drones and cfg.Drones.Maintain) then return end
+
     pcall(function()
         if drone.ShouldConsumeFuel
             and drone.MaxFuel and drone.GetFuel
@@ -248,7 +312,21 @@ end
 
 -- Развертывание своего дрона: бот останавливается и «настраивает» железо
 local function StartDeploy(bot)
-    local role = DetectBotRole(bot)
+    local cfg = GeminiBots.Config
+    local role
+
+    if cfg and cfg.Drones and cfg.Drones.RoleTypes then
+        role = DetectBotRole(bot)
+    else
+        -- Типы выключены: случайная роль из тех, чьи пулы живы на карте
+        local pool = {}
+        for r in pairs(ROLE_CLASSES) do
+            if ResolveClass(r) then pool[#pool + 1] = r end
+        end
+        if #pool == 0 then return false end
+        role = pool[math.random(#pool)]
+    end
+
     local class = ResolveClass(role)
     if not class then return false end
 
@@ -303,7 +381,8 @@ local function StartSteal(bot, drone)
 
         local drone = dep.steal
         if not IsValid(drone) or not drone.IS_DRR then return end
-        if IsValid(drone:GetDriver()) then return end -- пилот успел сесть
+        -- Пилот или AI успели занять дрон, пока мы шли: уходим
+        if GeminiBots.Drones:IsBusyDrone(drone) then return end
         if Managed[drone] ~= nil then return end -- уже чей-то
 
         -- Пока шли к дрону, лимит могли исчерпать
@@ -317,6 +396,7 @@ local function StartSteal(bot, drone)
         drone:SetupOwner(bot.ply)
         drone.GeminiBotOwner = bot.ply
         InstallRoleModules(drone, role)
+        SyncEngineHealth(drone)
         Managed[drone] = bot.ply
         bot.GeminiDroneEnt = drone
         GeminiBots.NextDroneSteal = CurTime() + STEAL_COOLDOWN
@@ -339,7 +419,7 @@ local function FindStealTarget(bot)
             and dr.GeminiBotOwner == nil -- наш собственный не считается
             and not STEAL_BLACKLIST[dr:GetClass()]
             and not dr:IsDroneDestroyed()
-            and not IsValid(dr:GetDriver()) then
+            and not GeminiBots.Drones:IsBusyDrone(dr) then
             local d = bp:Distance(dr:GetPos())
             if d < bestDist then
                 best, bestDist = dr, d

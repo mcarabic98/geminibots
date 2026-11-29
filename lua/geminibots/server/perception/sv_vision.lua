@@ -26,11 +26,19 @@ function GeminiBots.Vision:IsValidTarget(bot, ent)
 
     -- Дроны Drones Rewrite и их манки-цели: на каждый дрон навешано 6
     -- npc_bullseye-приманок (не solid, часть невидима). Через generic-NPC
-    -- адаптер бот вечно лочился в combat на невидимую приманку. Дрона
-    -- выбивает из боя AI дронов, боту туда смотреть нечего
-    if ent.IS_DRR then return false end
+    -- адаптер бот вечно лочился в combat на невидимую приманку
     local parent = ent:GetParent()
     if IsValid(parent) and parent.IS_DRR then return false end
+
+    -- Сами дроны: свободные не цели (их боты крадут, см. sv_drones),
+    -- занятый чужой (пилот или AI ведет бой) — полноценная цель
+    if ent.IS_DRR then
+        local cfg = GeminiBots.Config
+        if not (cfg and cfg.Drones and cfg.Drones.AttackBusy) then return false end
+        local Drones = GeminiBots.Drones
+        if not Drones or not Drones.IsHostileDrone then return false end
+        return Drones:IsHostileDrone(bot, ent)
+    end
 
     -- Игрок или бот
     if ent:IsPlayer() then
@@ -311,6 +319,13 @@ function GeminiBots.Vision:FindBestTarget(bot)
                 table.insert(candidates, npc)
             end
         end
+    end
+
+    -- Занятые чужие дроны Drones Rewrite: отдельный пул кандидатов.
+    -- Свободных сюда не кладем — их боты крадут, а не отстреливают
+    local Drones = GeminiBots.Drones
+    if Drones and Drones.AllHostileDrones then
+        Drones:AllHostileDrones(bot, botPos, (cfg and cfg.VisionRange) or 2500, candidates)
     end
 
     local bestPlayer, bestPlayerDist = nil, math.huge

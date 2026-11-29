@@ -71,6 +71,10 @@ local PHRASES = {
         DronesChance = "Шанс развернуть дрона",
         DronesSteal = "Разрешить угон чужих дронов",
         DronesStealChance = "Шанс угона дрона",
+        DronesStatus = "Поддержка Drones Rewrite",
+        DronesAttackBusy = "Атаковать занятые чужие дроны",
+        DronesRoleTypes = "Тип дрона по роли бота (выкл = случайно)",
+        DronesMaintain = "Обслуживание: топливо и патроны",
 
         -- Секция 3
         HeaderChat = "Чат и реакции ботов",
@@ -217,6 +221,10 @@ local PHRASES = {
         DronesChance = "Drone deploy chance",
         DronesSteal = "Allow stealing foreign drones",
         DronesStealChance = "Drone steal chance",
+        DronesStatus = "Drones Rewrite support",
+        DronesAttackBusy = "Attack busy foreign drones",
+        DronesRoleTypes = "Drone type by bot role (off = random)",
+        DronesMaintain = "Maintenance: fuel and ammo",
 
         -- Section 3
         HeaderChat = "Chat & Taunts",
@@ -363,6 +371,10 @@ local PHRASES = {
         DronesChance = "Шанс розгорнути дрона",
         DronesSteal = "Дозволити викрадення чужих дронів",
         DronesStealChance = "Шанс викрадення дрона",
+        DronesStatus = "Підтримка Drones Rewrite",
+        DronesAttackBusy = "Атакувати зайняті чужі дрони",
+        DronesRoleTypes = "Тип дрона за роллю бота (викл = випадково)",
+        DronesMaintain = "Обслуговування: пальне і патрони",
 
         -- Секція 3
         HeaderChat = "Чат і реакції ботів",
@@ -509,6 +521,10 @@ local PHRASES = {
         DronesChance = "Probabilidad de desplegar un dron",
         DronesSteal = "Permitir robar drones ajenos",
         DronesStealChance = "Probabilidad de robar un dron",
+        DronesStatus = "Soporte de Drones Rewrite",
+        DronesAttackBusy = "Atacar drones ajenos ocupados",
+        DronesRoleTypes = "Tipo de dron según el rol del bot (no = aleatorio)",
+        DronesMaintain = "Mantenimiento: combustible y munición",
 
         -- Sección 3
         HeaderChat = "Chat y reacciones de bots",
@@ -655,6 +671,10 @@ local PHRASES = {
         DronesChance = "Chance de implantar um drone",
         DronesSteal = "Permitir roubar drones alheios",
         DronesStealChance = "Chance de roubar um drone",
+        DronesStatus = "Suporte ao Drones Rewrite",
+        DronesAttackBusy = "Atacar drones alheios ocupados",
+        DronesRoleTypes = "Tipo de drone pelo papel do bot (desl. = aleatório)",
+        DronesMaintain = "Manutenção: combustível e munição",
 
         -- Seção 3
         HeaderChat = "Chat e reações dos bots",
@@ -835,13 +855,19 @@ local function BuildSettingsMenu(panel, tab, opts)
 
     panel:CheckBox(T("C4Enabled"), "geminibots_c4_enabled")
 
-    -- Дроны Drones Rewrite: развертывание и угон
+    -- Дроны Drones Rewrite: развертывание, угон и бой с занятыми
+    local drrFound = DRONES_REWRITE ~= nil
+        and scripted_ents.GetStored("dronesrewrite_base") ~= nil
+    panel:Help(T("DronesStatus") .. ": " .. (drrFound and T("WPackFound") or T("WPackMissing")))
     panel:Help(T("DronesHeader"))
     panel:CheckBox(T("DronesEnabled"), "geminibots_drones_enabled")
     panel:NumSlider(T("DronesMax"), "geminibots_drones_max", 0, 10, 0)
     panel:NumSlider(T("DronesChance"), "geminibots_drones_chance", 0.0, 1.0, 2)
     panel:CheckBox(T("DronesSteal"), "geminibots_drones_steal")
     panel:NumSlider(T("DronesStealChance"), "geminibots_drones_steal_chance", 0.0, 1.0, 2)
+    panel:CheckBox(T("DronesAttackBusy"), "geminibots_drones_attack_busy")
+    panel:CheckBox(T("DronesRoleTypes"), "geminibots_drones_role_types")
+    panel:CheckBox(T("DronesMaintain"), "geminibots_drones_maintain")
 
     -- Адаптеры оружейных паков: детект + вкл/выкл тактики пака
     panel:Help(T("WPackHeader"))

@@ -75,6 +75,9 @@ local CONVAR_DEFS = {
     { "geminibots_drones_chance", "0.25", "Шанс развернуть дрона на тик директора (0.0 - 1.0)" },
     { "geminibots_drones_steal", "1", "Разрешить ботам угонять чужие дроны (вкл/выкл)" },
     { "geminibots_drones_steal_chance", "0.35", "Шанс угона при подходящем дроне рядом (0.0 - 1.0)" },
+    { "geminibots_drones_attack_busy", "1", "Атаковать занятые чужие дроны (пилот или AI в бою), свободных не трогать (вкл/выкл)" },
+    { "geminibots_drones_maintain", "1", "Обслуживание дронов ботами: топливо и патроны (вкл/выкл)" },
+    { "geminibots_drones_role_types", "1", "Подбирать тип дрона по роли бота (выкл = случайный тип)" },
     -- SWCS-реакции (декой/огонь; флешка действует всегда, пока стоит SWCS)
     { "geminibots_swcs_decoy_chance", "0.40", "Шанс пойти проверять звук декоя SWCS (0-100%)" },
     { "geminibots_swcs_fire_avoid", "1", "Отходить от огня молика/зажигательной SWCS (вкл/выкл)" },
@@ -173,6 +176,9 @@ function GeminiBots:SyncConfigFromConVars()
     cfg.Drones.Chance = math.Clamp(GetConVar("geminibots_drones_chance"):GetFloat(), 0.0, 1.0)
     cfg.Drones.Steal = GetConVar("geminibots_drones_steal"):GetBool()
     cfg.Drones.StealChance = math.Clamp(GetConVar("geminibots_drones_steal_chance"):GetFloat(), 0.0, 1.0)
+    cfg.Drones.AttackBusy = GetConVar("geminibots_drones_attack_busy"):GetBool()
+    cfg.Drones.Maintain = GetConVar("geminibots_drones_maintain"):GetBool()
+    cfg.Drones.RoleTypes = GetConVar("geminibots_drones_role_types"):GetBool()
 
     cfg.SWCS = cfg.SWCS or {}
     cfg.SWCS.DecoyChance = math.Clamp(GetConVar("geminibots_swcs_decoy_chance"):GetFloat(), 0.0, 1.0)
