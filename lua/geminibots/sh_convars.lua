@@ -69,6 +69,12 @@ local CONVAR_DEFS = {
     { "geminibots_flee_health", "0.25", "Порог здоровья для отступления (0.0 - 0.8)" },
     { "geminibots_wallbang", "1", "Прострел стекла/хрупкого по свежему следу (вкл/выкл)" },
     { "geminibots_c4_enabled", "1", "Боты ставят и разминируют C4 от SWCS (вкл/выкл)" },
+    -- Дроны Drones Rewrite (развертывание и угон)
+    { "geminibots_drones_enabled", "1", "Боты развертывают и угоняют дронов Drones Rewrite (вкл/выкл)" },
+    { "geminibots_drones_max", "3", "Максимум дронов ботов одновременно (0-10)" },
+    { "geminibots_drones_chance", "0.25", "Шанс развернуть дрона на тик директора (0.0 - 1.0)" },
+    { "geminibots_drones_steal", "1", "Разрешить ботам угонять чужие дроны (вкл/выкл)" },
+    { "geminibots_drones_steal_chance", "0.35", "Шанс угона при подходящем дроне рядом (0.0 - 1.0)" },
     -- SWCS-реакции (декой/огонь; флешка действует всегда, пока стоит SWCS)
     { "geminibots_swcs_decoy_chance", "0.40", "Шанс пойти проверять звук декоя SWCS (0-100%)" },
     { "geminibots_swcs_fire_avoid", "1", "Отходить от огня молика/зажигательной SWCS (вкл/выкл)" },
@@ -160,6 +166,13 @@ function GeminiBots:SyncConfigFromConVars()
     cfg.FleeHealthThreshold = GetConVar("geminibots_flee_health"):GetFloat()
     cfg.WallbangEnabled = GetConVar("geminibots_wallbang"):GetBool()
     cfg.C4Enabled = GetConVar("geminibots_c4_enabled"):GetBool()
+
+    cfg.Drones = cfg.Drones or {}
+    cfg.Drones.Enabled = GetConVar("geminibots_drones_enabled"):GetBool()
+    cfg.Drones.Max = math.Clamp(GetConVar("geminibots_drones_max"):GetInt(), 0, 10)
+    cfg.Drones.Chance = math.Clamp(GetConVar("geminibots_drones_chance"):GetFloat(), 0.0, 1.0)
+    cfg.Drones.Steal = GetConVar("geminibots_drones_steal"):GetBool()
+    cfg.Drones.StealChance = math.Clamp(GetConVar("geminibots_drones_steal_chance"):GetFloat(), 0.0, 1.0)
 
     cfg.SWCS = cfg.SWCS or {}
     cfg.SWCS.DecoyChance = math.Clamp(GetConVar("geminibots_swcs_decoy_chance"):GetFloat(), 0.0, 1.0)

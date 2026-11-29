@@ -136,5 +136,6 @@ SafeIncludeServer("geminibots/server/compat/sv_murder.lua")
 SafeIncludeServer("geminibots/server/compat/sv_hl2mp.lua")
 SafeIncludeServer("geminibots/server/compat/sv_swcs.lua")
 SafeIncludeServer("geminibots/server/compat/sv_c4.lua")
+SafeIncludeServer("geminibots/server/compat/sv_drones.lua")
 
 GeminiBots:Log("Аддон успешно инициализирован (Версия: %s)", GeminiBots.Version)

@@ -65,6 +65,12 @@ local PHRASES = {
         WPackFound = "найден",
         WPackMissing = "нет на сервере",
         C4Enabled = "Боты ставят и разминируют C4 (нужен SWCS)",
+        DronesHeader = "--- Дроны Drones Rewrite ---",
+        DronesEnabled = "Боты развертывают и угоняют дронов (нужен Drones Rewrite)",
+        DronesMax = "Максимум дронов у ботов",
+        DronesChance = "Шанс развернуть дрона",
+        DronesSteal = "Разрешить угон чужих дронов",
+        DronesStealChance = "Шанс угона дрона",
 
         -- Секция 3
         HeaderChat = "Чат и реакции ботов",
@@ -205,6 +211,12 @@ local PHRASES = {
         WPackFound = "detected",
         WPackMissing = "not on server",
         C4Enabled = "Bots plant and defuse C4 (needs SWCS)",
+        DronesHeader = "--- Drones Rewrite drones ---",
+        DronesEnabled = "Bots deploy and hijack drones (needs Drones Rewrite)",
+        DronesMax = "Max drones per bots",
+        DronesChance = "Drone deploy chance",
+        DronesSteal = "Allow stealing foreign drones",
+        DronesStealChance = "Drone steal chance",
 
         -- Section 3
         HeaderChat = "Chat & Taunts",
@@ -345,6 +357,12 @@ local PHRASES = {
         WPackFound = "знайдено",
         WPackMissing = "немає на сервері",
         C4Enabled = "Боти ставлять і розміновують C4 (потрібен SWCS)",
+        DronesHeader = "--- Дрони Drones Rewrite ---",
+        DronesEnabled = "Боти розгортають і викрадають дронів (потрібен Drones Rewrite)",
+        DronesMax = "Максимум дронів у ботів",
+        DronesChance = "Шанс розгорнути дрона",
+        DronesSteal = "Дозволити викрадення чужих дронів",
+        DronesStealChance = "Шанс викрадення дрона",
 
         -- Секція 3
         HeaderChat = "Чат і реакції ботів",
@@ -485,6 +503,12 @@ local PHRASES = {
         WPackFound = "detectado",
         WPackMissing = "no está en el servidor",
         C4Enabled = "Los bots colocan y desactivan C4 (requiere SWCS)",
+        DronesHeader = "--- Drones de Drones Rewrite ---",
+        DronesEnabled = "Los bots despliegan y secuestran drones (requiere Drones Rewrite)",
+        DronesMax = "Máximo de drones de los bots",
+        DronesChance = "Probabilidad de desplegar un dron",
+        DronesSteal = "Permitir robar drones ajenos",
+        DronesStealChance = "Probabilidad de robar un dron",
 
         -- Sección 3
         HeaderChat = "Chat y reacciones de bots",
@@ -625,6 +649,12 @@ local PHRASES = {
         WPackFound = "detectado",
         WPackMissing = "não está no servidor",
         C4Enabled = "Bots plantam e desarmam C4 (precisa do SWCS)",
+        DronesHeader = "--- Drones do Drones Rewrite ---",
+        DronesEnabled = "Bots implantam e sequestram drones (precisa do Drones Rewrite)",
+        DronesMax = "Máximo de drones dos bots",
+        DronesChance = "Chance de implantar um drone",
+        DronesSteal = "Permitir roubar drones alheios",
+        DronesStealChance = "Chance de roubar um drone",
 
         -- Seção 3
         HeaderChat = "Chat e reações dos bots",
@@ -804,6 +834,14 @@ local function BuildSettingsMenu(panel, tab, opts)
     })
 
     panel:CheckBox(T("C4Enabled"), "geminibots_c4_enabled")
+
+    -- Дроны Drones Rewrite: развертывание и угон
+    panel:Help(T("DronesHeader"))
+    panel:CheckBox(T("DronesEnabled"), "geminibots_drones_enabled")
+    panel:NumSlider(T("DronesMax"), "geminibots_drones_max", 0, 10, 0)
+    panel:NumSlider(T("DronesChance"), "geminibots_drones_chance", 0.0, 1.0, 2)
+    panel:CheckBox(T("DronesSteal"), "geminibots_drones_steal")
+    panel:NumSlider(T("DronesStealChance"), "geminibots_drones_steal_chance", 0.0, 1.0, 2)
 
     -- Адаптеры оружейных паков: детект + вкл/выкл тактики пака
     panel:Help(T("WPackHeader"))
