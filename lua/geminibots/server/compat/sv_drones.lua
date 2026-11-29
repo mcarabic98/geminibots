@@ -500,25 +500,45 @@ timer.Create("GeminiBots_Drones_Director", 8, 0, function()
 
     -- 1) Угон: среди спокойных ботов ищем того, кому есть что угнать
     if cfg.Drones.Steal and CurTime() >= (GeminiBots.NextDroneSteal or 0) then
-        for _, bot in pairs(GeminiBots:GetAllBots() or {}) do
-            if not (IsValid(bot.ply) and bot.ply:Alive()
-                and (bot.state == "idle" or bot.state == "wander")
-                and not IsValid(bot.target)
-                and not IsValid(bot.GeminiDroneEnt)
-                and not bot.GeminiDroneDeploy) then
-                continue
+        -- Один «вор» за раз: путь уже назначен — толпу не собираем
+        local thiefGoing = false
+        for _, b in pairs(GeminiBots:GetAllBots() or {}) do
+            if b.investigateKind == "drone" then
+                thiefGoing = true
+                break
             end
+        end
 
-            local drone, dist = FindStealTarget(bot)
-            if not drone then continue end
-
-            if dist <= HACK_RADIUS then
-                if math.Rand(0, 1) <= cfg.Drones.StealChance then
-                    StartSteal(bot, drone)
-                    return -- один угон за тик
+        if not thiefGoing then
+            for _, bot in pairs(GeminiBots:GetAllBots() or {}) do
+                local st = bot.state
+                -- investigate с нашим сигналом — бот в пути или уже подошел.
+                -- Без этого бот доходил до дрона и навечно выпадал из
+                -- кандидатов: wander по прибытии переключает его в
+                -- investigate, а фильтр пускал только idle/wander
+                local headingDrone = st == "investigate" and bot.investigateKind == "drone"
+                if not (IsValid(bot.ply) and bot.ply:Alive()
+                    and (st == "idle" or st == "wander" or headingDrone)
+                    and not IsValid(bot.target)
+                    and not IsValid(bot.GeminiDroneEnt)
+                    and not bot.GeminiDroneDeploy) then
+                    continue
                 end
-            elseif bot.investigateKind ~= "drone" then
-                -- Дрон далеко: бот идет к нему как к точке интереса
+
+                local drone, dist = FindStealTarget(bot)
+                if not drone then continue end
+
+                -- Уже у дрона: взламываем без броска — решение идти
+                -- принято еще при назначении
+                if dist <= HACK_RADIUS then
+                    StartSteal(bot, drone)
+                    return
+                end
+                if headingDrone then continue end -- уже в пути, не редизайним
+
+                -- Далеко: шанс решает, отправлять ли вора в путь
+                if math.Rand(0, 1) > cfg.Drones.StealChance then continue end
+
                 bot.investigatePos = drone:GetPos()
                 bot.investigateTime = CurTime()
                 bot.investigateKind = "drone"
