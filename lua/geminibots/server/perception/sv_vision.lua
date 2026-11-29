@@ -24,6 +24,14 @@ function GeminiBots.Vision:IsValidTarget(bot, ent)
     if not IsValid(ent) then return false end
     if ent == bot.ply then return false end
 
+    -- Дроны Drones Rewrite и их манки-цели: на каждый дрон навешано 6
+    -- npc_bullseye-приманок (не solid, часть невидима). Через generic-NPC
+    -- адаптер бот вечно лочился в combat на невидимую приманку. Дрона
+    -- выбивает из боя AI дронов, боту туда смотреть нечего
+    if ent.IS_DRR then return false end
+    local parent = ent:GetParent()
+    if IsValid(parent) and parent.IS_DRR then return false end
+
     -- Игрок или бот
     if ent:IsPlayer() then
         if not ent:Alive() then return false end
