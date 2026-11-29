@@ -80,6 +80,20 @@ function GeminiBots.Vision:IsValidTarget(bot, ent)
     return false
 end
 
+-- Жив ли кто-то: Alive есть не у всех сущностей, а у дронов DRR движковое
+-- Health нулевое (жизнь в их HealthAmount) — их живость сверяем с самим DRR.
+-- Без этого combat-состояние сбрасывало дрон-цель каждый тик: атака на
+-- мгновение, потом idle, по кругу
+function GeminiBots.Vision:IsEntAlive(ent)
+    if not IsValid(ent) then return false end
+    if ent.IS_DRR and GeminiBots.Drones and GeminiBots.Drones.IsAliveDrone then
+        return GeminiBots.Drones:IsAliveDrone(ent) == true
+    end
+    local ok, alive = pcall(function() return ent:Alive() end)
+    if not ok then return true end
+    return alive == true
+end
+
 -- Разрешен ли класс сущности режимом целей (both/pve/players/npcs)
 function GeminiBots.Vision:CanTargetClass(bot, ent)
     if not IsValid(ent) then return false end

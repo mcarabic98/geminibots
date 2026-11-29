@@ -27,9 +27,10 @@ function State:Update(bot, dt)
         return
     end
 
-    -- 2. Проверка валидности цели
+    -- 2. Проверка валидности цели (живость: см. Vision:IsEntAlive —
+    -- у дронов DRR движковое Alive() всегда «мертв»)
     local target = bot.target
-    if not IsValid(target) or not target:Alive() then
+    if not GeminiBots.Vision:IsEntAlive(target) then
         bot.target = nil
         GeminiBots.FSM:SetState(bot, "idle")
         return

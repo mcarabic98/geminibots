@@ -17,10 +17,9 @@ function GeminiBots.Memory:Update(bot)
         bot.targetLostTime = 0
         return
     end
-    -- Alive есть не у всех сущностей: не смогли проверить — считаем живым
-    -- (иначе NPC без метода сбрасывался бы каждый тик и его нельзя добить)
-    local okAlive, alive = pcall(function() return target:Alive() end)
-    if okAlive and not alive then
+    -- Живость цели: Alive есть не у всех сущностей, у дрона DRR движковое
+    -- Alive() всегда «мертв» — детали в Vision:IsEntAlive
+    if not GeminiBots.Vision:IsEntAlive(target) then
         bot.target = nil
         bot.lastKnownTargetPos = nil
         bot.targetLostTime = 0

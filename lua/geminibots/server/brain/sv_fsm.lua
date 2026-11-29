@@ -90,7 +90,7 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
                 -- реакцией (оба и так в поле зрения), полный ролл — только
                 -- на свежий контакт
                 local switchFast = false
-                if IsValid(bot.target) and bot.target:Alive() then
+                if GeminiBots.Vision:IsEntAlive(bot.target) then
                     local curD = bot.ply:GetPos():DistToSqr(bot.target:GetPos())
                     local newD = bot.ply:GetPos():DistToSqr(foundTarget:GetPos())
                     if newD >= curD * 0.5625 then

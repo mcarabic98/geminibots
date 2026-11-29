@@ -98,12 +98,38 @@ local Managed = {}
 GeminiBots.Drones = GeminiBots.Drones or {}
 
 -- Занят ли дрон: за штурвалом пилот или его AI ведет бой (Buffer.Enemy
--- ставится самим AI Drones Rewrite на каждый тик стрельбы)
+-- ставится самим AI Drones Rewrite на каждый тик стрельбы). Плюс недавний
+-- огонь: между очередями Buffer.Enemy мерцает, и бот выпадал из боя
 function GeminiBots.Drones:IsBusyDrone(dr)
     if IsValid(dr:GetDriver()) then return true end
     local enemy = dr.Buffer and dr.Buffer.Enemy
-    return IsValid(enemy)
+    if IsValid(enemy) then return true end
+    if dr.GeminiFireTime and CurTime() - dr.GeminiFireTime < 6 then return true end
+    return false
 end
+
+-- Жив ли дрон с точки зрения боевой логики ботов. DRR держит жизнь
+-- в своем HealthAmount (движковое Health у дрона нулевое), поэтому
+-- Entity:Alive() для дрона всегда «мертв» — сверяемся с самим DRR
+function GeminiBots.Drones:IsAliveDrone(dr)
+    local ok, destroyed = pcall(function() return dr:IsDroneDestroyed() end)
+    if ok then return not destroyed end
+    return true
+end
+
+-- Дрон стрелял: держим его «занятым» еще 6 сек после последнего выстрела.
+-- Ствол — припарентая часть без IS_DRR, смотрим и на родителя
+hook.Add("EntityFireBullets", "GeminiBots_Drones_FireMark", function(ent)
+    if not IsValid(ent) then return end
+    if ent.IS_DRR then
+        ent.GeminiFireTime = CurTime()
+        return
+    end
+    local owner = ent:GetParent()
+    if IsValid(owner) and owner.IS_DRR then
+        owner.GeminiFireTime = CurTime()
+    end
+end)
 
 -- Враждебен ли дрон боту: чужой, целый и занятый. Свободные дроны —
 -- не цели, их боты крадут (см. FindStealTarget)
@@ -141,10 +167,10 @@ function GeminiBots.Drones:AllHostileDrones(bot, botPos, range, out)
     end
 end
 
--- Синхронизация движкового здоровья с DRR: combat-логика ботов проверяет
--- цель через Entity:Alive/Health, а дрон держит жизнь в своем HealthAmount
--- и NWInt "Health". Без синка дрона нельзя «убедить» в том, что он жив
-local function SyncEngineHealth(drone)
+-- Синхронизация движкового здоровья с DRR: часть систем ботов читает
+-- обычное Entity:Health, а дрон держит жизнь в своем HealthAmount
+-- и NWInt "Health"
+function GeminiBots.Drones:SyncEngineHealth(drone)
     pcall(function()
         local hp = drone:GetNWInt("Health")
         if hp and hp > 0 and drone.SetHealth then drone:SetHealth(hp) end
@@ -256,14 +282,14 @@ local function SpawnDroneForBot(bot, class, role)
 
     drone.GeminiBotOwner = ply
     InstallRoleModules(drone, role)
-    SyncEngineHealth(drone)
+    GeminiBots.Drones:SyncEngineHealth(drone)
     return drone
 end
 
 -- Сервис одного дрона: движковое HP всегда, топливо и патроны — по тогглу
 -- (pcall: поля не у всех дронов)
 local function MaintainDrone(drone)
-    SyncEngineHealth(drone)
+    GeminiBots.Drones:SyncEngineHealth(drone)
 
     local cfg = GeminiBots.Config
     if not (cfg and cfg.Drones and cfg.Drones.Maintain) then return end
@@ -403,7 +429,7 @@ local function StartSteal(bot, drone)
         drone:SetupOwner(bot.ply)
         drone.GeminiBotOwner = bot.ply
         InstallRoleModules(drone, role)
-        SyncEngineHealth(drone)
+        GeminiBots.Drones:SyncEngineHealth(drone)
         Managed[drone] = bot.ply
         bot.GeminiDroneEnt = drone
         GeminiBots.NextDroneSteal = CurTime() + STEAL_COOLDOWN

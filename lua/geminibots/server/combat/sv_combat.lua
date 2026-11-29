@@ -112,11 +112,9 @@ function GeminiBots.Combat:Update(bot, dt)
     end
 
     local target = bot.target
-    if not IsValid(target) then return end
-    -- Alive есть не у всех сущностей (дрон DRR держит жизнь в NWInt):
-    -- не смогли проверить — считаем живым, мертвых отсеет зрение
-    local okAlive, alive = pcall(function() return target:Alive() end)
-    if okAlive and not alive then return end
+    -- Живость цели: Alive есть не у всех сущностей, у дрона DRR движковое
+    -- HP нулевое — детали в Vision:IsEntAlive
+    if not GeminiBots.Vision:IsEntAlive(target) then return end
 
     local ply = bot.ply
     local cfg = GeminiBots.Config
