@@ -379,6 +379,13 @@ local function StartSteal(bot, drone)
         if not IsValid(bot.ply) or not bot.ply:Alive() then return end
         if bot.state == "combat" or bot.state == "flee" then return end
 
+        -- Миссия закрыта в любом исходе: сигнал дроны не должен висеть на
+        -- боте, если взлом сорвался (дрон заняли, лимит, убили дрона)
+        if bot.investigateKind == "drone" then
+            bot.investigateKind = nil
+            bot.investigatePos = nil
+        end
+
         local drone = dep.steal
         if not IsValid(drone) or not drone.IS_DRR then return end
         -- Пилот или AI успели занять дрон, пока мы шли: уходим
@@ -400,10 +407,6 @@ local function StartSteal(bot, drone)
         Managed[drone] = bot.ply
         bot.GeminiDroneEnt = drone
         GeminiBots.NextDroneSteal = CurTime() + STEAL_COOLDOWN
-
-        -- Кража состоялась: точка интереса больше не нужна
-        bot.investigateKind = nil
-        bot.investigatePos = nil
 
         GeminiBots:Debug("Бот угнал дрона %s (роль: %s)", drone:GetClass(), role)
     end)
@@ -500,6 +503,19 @@ timer.Create("GeminiBots_Drones_Director", 8, 0, function()
 
     -- 1) Угон: среди спокойных ботов ищем того, кому есть что угнать
     if cfg.Drones.Steal and CurTime() >= (GeminiBots.NextDroneSteal or 0) then
+        -- Миссия протухла: вор мертв или втянулся в драку — снимаем сигнал.
+        -- Без этого kind == "drone" висит вечно и блок «один вор за раз»
+        -- запирал весь угон: боты переставали реагировать на свободных дронов
+        for _, b in pairs(GeminiBots:GetAllBots() or {}) do
+            if b.investigateKind == "drone"
+                and (not IsValid(b.ply) or not b.ply:Alive()
+                    or b.state == "combat" or b.state == "flee"
+                    or b.state == "plant" or b.state == "defuse") then
+                b.investigateKind = nil
+                b.investigatePos = nil
+            end
+        end
+
         -- Один «вор» за раз: путь уже назначен — толпу не собираем
         local thiefGoing = false
         for _, b in pairs(GeminiBots:GetAllBots() or {}) do
