@@ -11,36 +11,36 @@ GeminiBots.Theme = GeminiBots.Theme or {}
 
 local T = GeminiBots.Theme
 
--- Палитры: темная по умолчанию, светлая на выбор.
+-- Палитры в стиле HL2: темная по умолчанию, светлая на выбор.
 -- Все Paint читают T.Colors вживую, поэтому смена темы мгновенная.
 T.Themes = {
     dark = {
-        bg       = Color(18, 20, 26),
-        card     = Color(28, 31, 40),
-        row      = Color(34, 38, 48),
-        header   = Color(24, 26, 33),
-        accent   = Color(88, 101, 242),
-        accentDk = Color(60, 70, 180),
-        green    = Color(67, 181, 129),
-        red      = Color(240, 71, 71),
-        text     = Color(235, 235, 240),
-        muted    = Color(150, 156, 170),
-        input    = Color(22, 24, 30),
-        border   = Color(52, 58, 72),
+        bg       = Color(36, 36, 36),    -- #242424 фон
+        card     = Color(46, 46, 46),    -- #2E2E2E панели
+        row      = Color(52, 52, 52),    -- #343434 подсветка строк
+        header   = Color(42, 42, 42),    -- #2A2A2A шапка
+        accent   = Color(227, 155, 45),  -- #E39B2D HL2-оранжевый
+        accentDk = Color(159, 108, 31),  -- 0.7 акцента
+        green    = Color(103, 163, 98),
+        red      = Color(196, 74, 62),
+        text     = Color(228, 228, 228), -- #E4E4E4
+        muted    = Color(150, 150, 150), -- #969696
+        input    = Color(32, 32, 32),
+        border   = Color(58, 58, 58),    -- тонкие разделители
     },
     light = {
-        bg       = Color(236, 238, 242),
-        card     = Color(255, 255, 255),
-        row      = Color(244, 246, 250),
-        header   = Color(225, 228, 234),
-        accent   = Color(88, 101, 242),
-        accentDk = Color(70, 82, 200),
-        green    = Color(46, 160, 100),
-        red      = Color(220, 50, 50),
-        text     = Color(32, 34, 40),
-        muted    = Color(110, 116, 128),
-        input    = Color(232, 234, 239),
-        border   = Color(210, 214, 222),
+        bg       = Color(222, 222, 222),
+        card     = Color(240, 240, 240),
+        row      = Color(232, 232, 232),
+        header   = Color(212, 212, 212),
+        accent   = Color(227, 155, 45),
+        accentDk = Color(176, 120, 35),
+        green    = Color(92, 152, 88),
+        red      = Color(180, 58, 48),
+        text     = Color(36, 36, 36),
+        muted    = Color(120, 120, 120),
+        input    = Color(228, 228, 228),
+        border   = Color(190, 190, 190),
     },
 }
 
@@ -53,8 +53,8 @@ CreateClientConVar("geminibots_menu_fade", "1", true, false,
     "Анимации открытия/закрытия окон GeminiBots (1 = Вкл, 0 = Выкл)")
 CreateClientConVar("geminibots_menu_blur", "0", true, false,
     "Блюр фона под окнами GeminiBots: число проходов 0-3 (0 = Выкл)")
-CreateClientConVar("geminibots_menu_accent", "5865F2", true, false,
-    "Акцентный цвет меню GeminiBots (hex без #, напр. 5865F2)")
+CreateClientConVar("geminibots_menu_accent", "E39B2D", true, false,
+    "Акцентный цвет меню GeminiBots (hex без #, напр. E39B2D)")
 CreateClientConVar("geminibots_menu_corner", "8", true, false,
     "Радиус скругления меню GeminiBots (0-16)")
 CreateClientConVar("geminibots_menu_scale", "1.0", true, false,
@@ -79,7 +79,7 @@ GeminiBots.ConVarDescs = GeminiBots.ConVarDescs or {}
 GeminiBots.ConVarDescs["geminibots_menu_theme"] = "Тема меню GeminiBots: dark / light"
 GeminiBots.ConVarDescs["geminibots_menu_fade"] = "Анимации открытия/закрытия окон GeminiBots (вкл/выкл)"
 GeminiBots.ConVarDescs["geminibots_menu_blur"] = "Размытие фона под окнами GeminiBots: уровень 0-3 (0 = Выкл)"
-GeminiBots.ConVarDescs["geminibots_menu_accent"] = "Акцентный цвет меню GeminiBots (hex без #, напр. 5865F2)"
+GeminiBots.ConVarDescs["geminibots_menu_accent"] = "Акцентный цвет меню GeminiBots (hex без #, напр. E39B2D)"
 GeminiBots.ConVarDescs["geminibots_menu_corner"] = "Радиус скругления меню GeminiBots (0-16)"
 GeminiBots.ConVarDescs["geminibots_menu_scale"] = "Масштаб интерфейса меню GeminiBots (85-115%)"
 GeminiBots.ConVarDescs["geminibots_menu_sounds"] = "Звуки кликов в меню GeminiBots (вкл/выкл)"
@@ -180,7 +180,7 @@ end
 
 T.BuildFonts()
 
--- Акцент из hex ("5865F2" или "#5865F2")
+-- Акцент из hex ("E39B2D" или "#E39B2D")
 function T.ApplyAccent(hex, quiet)
     hex = tostring(hex or ""):upper():gsub("#", "")
     if not string.match(hex, "^%x%x%x%x%x%x$") then
@@ -198,14 +198,14 @@ end
 
 function T.CurrentAccent()
     local cv = GetConVar("geminibots_menu_accent")
-    return (cv and cv:GetString()) or "5865F2"
+    return (cv and cv:GetString()) or "E39B2D"
 end
 
--- Готовые пресеты оформления: акцент + углы + блюр
+-- Готовые пресеты оформления: акцент + углы + блюр (HL2-тона)
 T.Presets = {
-    discord = { accent = "5865F2", corner = "8", blur = "2" },
-    minimal = { accent = "80848E", corner = "4", blur = "0" },
-    candy   = { accent = "EB459E", corner = "16", blur = "2" },
+    hl2     = { accent = "E39B2D", corner = "4", blur = "0" },
+    minimal = { accent = "8A9BA8", corner = "2", blur = "0" },
+    amber   = { accent = "F0C24B", corner = "8", blur = "1" },
 }
 
 function T.ApplyPreset(id)
@@ -579,7 +579,7 @@ GeminiBots.ConVarDescsEN = {
     ["geminibots_menu_theme"] = "GeminiBots menu theme: dark / light",
     ["geminibots_menu_fade"] = "GeminiBots window open/close animations (on/off)",
     ["geminibots_menu_blur"] = "Background blur under GeminiBots windows: level 0-3 (0 = Off)",
-    ["geminibots_menu_accent"] = "GeminiBots menu accent color (hex without #, e.g. 5865F2)",
+    ["geminibots_menu_accent"] = "GeminiBots menu accent color (hex without #, e.g. E39B2D)",
     ["geminibots_menu_corner"] = "GeminiBots menu corner radius (0-16)",
     ["geminibots_menu_scale"] = "GeminiBots menu UI scale (85-115%)",
     ["geminibots_menu_sounds"] = "Click sounds in GeminiBots menu (on/off)",
@@ -648,7 +648,7 @@ GeminiBots.ConVarDescsUK = {
     ["geminibots_menu_theme"] = "Тема меню GeminiBots: dark / light",
     ["geminibots_menu_fade"] = "Анімації відкриття/закриття вікон GeminiBots (вкл/викл)",
     ["geminibots_menu_blur"] = "Розмиття фону під вікнами GeminiBots: рівень 0-3 (0 = Викл)",
-    ["geminibots_menu_accent"] = "Акцентний колір меню GeminiBots (hex без #, напр. 5865F2)",
+    ["geminibots_menu_accent"] = "Акцентний колір меню GeminiBots (hex без #, напр. E39B2D)",
     ["geminibots_menu_corner"] = "Радіус заокруглення меню GeminiBots (0-16)",
     ["geminibots_menu_scale"] = "Масштаб інтерфейсу меню GeminiBots (85-115%)",
     ["geminibots_menu_sounds"] = "Звуки кліків у меню GeminiBots (вкл/викл)",
@@ -722,7 +722,7 @@ GeminiBots.ConVarDescsES = {
     ["geminibots_menu_theme"] = "Tema del menú GeminiBots: dark / light",
     ["geminibots_menu_fade"] = "Animaciones de abrir/cerrar ventanas GeminiBots (sí/no)",
     ["geminibots_menu_blur"] = "Desenfoque de fondo bajo ventanas GeminiBots: nivel 0-3 (0 = No)",
-    ["geminibots_menu_accent"] = "Color de acento del menú GeminiBots (hex sin #, p. ej. 5865F2)",
+    ["geminibots_menu_accent"] = "Color de acento del menú GeminiBots (hex sin #, p. ej. E39B2D)",
     ["geminibots_menu_corner"] = "Radio de esquinas del menú GeminiBots (0-16)",
     ["geminibots_menu_scale"] = "Escala de la interfaz del menú GeminiBots (85-115%)",
     ["geminibots_menu_sounds"] = "Sonidos de clic en el menú GeminiBots (sí/no)",
@@ -796,7 +796,7 @@ GeminiBots.ConVarDescsPT = {
     ["geminibots_menu_theme"] = "Tema do menu GeminiBots: dark / light",
     ["geminibots_menu_fade"] = "Animações de abrir/fechar janelas GeminiBots (liga/desliga)",
     ["geminibots_menu_blur"] = "Desfoque de fundo sob janelas GeminiBots: nível 0-3 (0 = Desligado)",
-    ["geminibots_menu_accent"] = "Cor de destaque do menu GeminiBots (hex sem #, ex.: 5865F2)",
+    ["geminibots_menu_accent"] = "Cor de destaque do menu GeminiBots (hex sem #, ex.: E39B2D)",
     ["geminibots_menu_corner"] = "Raio dos cantos do menu GeminiBots (0-16)",
     ["geminibots_menu_scale"] = "Escala da interface do menu GeminiBots (85-115%)",
     ["geminibots_menu_sounds"] = "Sons de clique no menu GeminiBots (liga/desliga)",
@@ -839,14 +839,17 @@ function T.ShortTip(label, tip)
     return tip
 end
 
--- Секция-заголовок: крупнее и акцентным цветом, с ровными отступами
+-- Секция-заголовок: слева, белым (серый для второстепенного не делаем —
+-- цвет одинаковый для всех секций), шрифт тот же, что у подписей, крупнее
 function T.SectionHeader(parent, text)
     text = string.gsub(string.gsub(text, "^[%s=%-]+", ""), "[%s=%-]+$", "")
-    local l = T.SpacedLabel(parent, T.SZ(24))
+    local l = T.SpacedLabel(parent, T.SZ(22))
     l:DockMargin(0, 10, 0, 4)
     l.GeminiText = text
     l.GeminiFont = "GeminiHeader"
-    l.GeminiColor = T.Colors.accent
+    l.GeminiAX = TEXT_ALIGN_LEFT
+    l.GeminiX = 10
+    l.GeminiColor = T.Colors.text
     return l
 end
 
@@ -902,14 +905,18 @@ function T.ToggleRow(parent, label, convarName)
     end
 
     function row:Paint(w, h)
-        local c = T.Corner()
         self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
-        -- Выбранное — осветлением вместо рамки, ховер добавляет сверху
-        local t = (self.hover or 0) * 0.35
-        if self.state then t = 0.45 + (self.hover or 0) * 0.2 end
-        T.RBox(0, 0, w, h, c,
-            T.Mix(T.Colors.row, T.Colors.accent, math.min(1, t)))
-        -- iOS-переключатель справа: кружок ездит, трек красится
+        -- Плоская строка: включенность показывает только цветной тумблер
+        -- справа, строку акцентом не заливаем. Ховер — легкая подсветка
+        if (self.hover or 0) > 0.01 then
+            local a = math.Round(255 * (self.hover or 0))
+            surface.SetDrawColor(T.Colors.row.r, T.Colors.row.g, T.Colors.row.b, a)
+            surface.DrawRect(0, 0, w, h)
+        end
+        -- Тонкий разделитель снизу: список вместо карточек
+        surface.SetDrawColor(T.Colors.border)
+        surface.DrawRect(0, h - 1, w, 1)
+        -- Переключатель справа: кружок ездит, трек красится акцентом
         local kw = math.min(44, w * 0.14)
         local kh = math.min(22, h - 12)
         local kx = w - 10 - kw
@@ -961,7 +968,11 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
     row:Dock(TOP)
     row:DockMargin(0, 0, 0, 6)
     row:SetTall(T.SZ(52))
-    row.Paint = T.PaintCard
+    -- Плоская строка без карточки: только тонкий разделитель снизу
+    row.Paint = function(_, w, h)
+        surface.SetDrawColor(T.Colors.border)
+        surface.DrawRect(0, h - 1, w, 1)
+    end
     if convarName and (GeminiBots.ConVarDescs or GeminiBots.ConVarDescsEN) then
         -- Скобки ушли из подписи: описание и так все говорит
         local tip = T.ShortTip(label, T.CvarTip(convarName))
@@ -1179,9 +1190,10 @@ end
 -- Тонкий акцентный скроллбар
 function T.StyleScroll(scroll)
     local bar = scroll:GetVBar()
-    -- Контент не лезет под ползунок: отступ справа у канваса
+    -- Контент не лезет под ползунок: отступ справа у канваса побольше,
+    -- чтобы длинные названия классов не обрезались
     if IsValid(scroll:GetCanvas()) then
-        scroll:GetCanvas():DockPadding(0, 0, 8, 0)
+        scroll:GetCanvas():DockPadding(0, 0, 12, 0)
     end
     if not IsValid(bar) then return end
     bar:SetWide(6)

@@ -180,11 +180,13 @@ function GeminiBots.BuildMenuTabInner(frame, form)
     GeminiBots.SetSettingsTarget(form, "menu", { noSharedHeader = true })
 
     local function header(text)
-        local l = T.SpacedLabel(form, T.SZ(24))
+        local l = T.SpacedLabel(form, T.SZ(22))
         l:DockMargin(0, 2, 0, 4)
         l.GeminiText = text
         l.GeminiFont = "GeminiHeader"
-        l.GeminiColor = T.Colors.accent
+        l.GeminiAX = TEXT_ALIGN_LEFT
+        l.GeminiX = 10
+        l.GeminiColor = T.Colors.text
     end
 
     header(L{
@@ -245,9 +247,9 @@ function GeminiBots.BuildMenuTabInner(frame, form)
     swatches:DockMargin(0, 0, 0, 6)
     swatches:SetTall(T.SZ(36))
     swatches.Paint = function() end
-    -- 9 акцентов Catppuccin Mocha слева, свой цвет на второй половине
-    local presetHex = { "F38BA8", "FAB387", "F9E2AF", "A6E3A1", "94E2D5",
-        "89DCEB", "89B4FA", "B4BEFE", "CBA6F7" }
+    -- 9 HL2-тонов слева (оранжевый — фирменный), свой цвет на второй половине
+    local presetHex = { "E39B2D", "F0C24B", "CB7A4B", "5C8AA8", "70A360",
+        "9C7BB5", "4EA8A0", "8A9BA8", "6E6E6E" }
     local curAccent = T.CurrentAccent():upper()
     local swList = {}
     local btnCustom -- ниже, PerformLayout дергает раньше по времени, но позже по коду
@@ -364,7 +366,7 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         local mixer = vgui.Create("DColorMixer", mf)
         mixer:Dock(FILL)
         mixer:DockMargin(10, 54, 10, 6)
-        mixer:SetColor(Color(88, 101, 242))
+        mixer:SetColor(Color(227, 155, 45))
         okb.DoClick = function()
             local c = mixer:GetColor()
             local hex = string.format("%02X%02X%02X", c.r, c.g, c.b)
@@ -454,7 +456,7 @@ function GeminiBots.BuildMenuTabInner(frame, form)
             en = "Reset appearance" }, fn = function()
             T.ClickSound()
             T.WriteConVar("geminibots_menu_theme", "dark")
-            T.WriteConVar("geminibots_menu_accent", "5865F2")
+            T.WriteConVar("geminibots_menu_accent", "E39B2D")
             T.WriteConVar("geminibots_menu_corner", "8")
             T.WriteConVar("geminibots_menu_scale", "1.0")
             T.WriteConVar("geminibots_menu_blur", "0")
@@ -691,10 +693,7 @@ function GeminiBots.OpenSettings()
                 end
             end
         end
-        local title = L{
-            ru = "GeminiBots — Настройки ботов", uk = "GeminiBots — Налаштування ботів",
-            es = "GeminiBots — Ajustes de bots", pt = "GeminiBots — Configurações dos bots",
-            en = "GeminiBots — Bot Settings" }
+        local title = "GeminiBots"
         T.DrawLogo(T.LogoVariant(), 14, 9, 28, T.Colors.accent)
         T.DrawSpaced(title, "GeminiTitle", 48, 24,
             T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1)
@@ -823,8 +822,8 @@ function GeminiBots.OpenSettings()
                     T.Mix(T.Colors.row, T.Colors.accent, (self.hover or 0) * 0.35))
             end
             -- Активная вкладка и так залита акцентом, боковой тик лишний.
-            -- Текст влево от иконки, мелким: длинные названия не режутся
-            T.DrawSpaced(self.navLabel, "GeminiSmall", 38, h / 2,
+            -- Текст влево от иконки, тем же шрифтом, что и подписи строк
+            T.DrawSpaced(self.navLabel, "GeminiText", 38, h / 2,
                 T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1)
         end
         nb.DoClick = function()

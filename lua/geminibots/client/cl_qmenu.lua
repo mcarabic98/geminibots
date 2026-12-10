@@ -38,7 +38,7 @@ local PHRASES = {
         DebugDraw = "Отрисовка отладки в мире (траектории, пути)",
 
         -- Секция 2
-        HeaderLoadout = "Выбор оружия ботов (Loadout & SWEPs)",
+        HeaderLoadout = "Оружие",
         LoadoutEnabled = "Выдавать случайное оружие при спавне",
         LoadoutStrip = "Очищать дефолтные тулы (Sandbox)",
         LoadoutMin = "Мин. количество пушек",
@@ -60,7 +60,7 @@ local PHRASES = {
         BtnAddHeldWeapon = "Взять пушку из рук и добавить в пул ботов",
         BtnGiveHeldWeapon = "Мгновенно выдать пушку из рук всем ботам",
         BtnReloadWeapons = "Перезагрузить weapons.txt с диска",
-        BtnOpenArsenal = "ОТКРЫТЬ АРСЕНАЛ: скан + поиск + фильтры",
+        BtnOpenArsenal = "Открыть арсенал",
         WPackHeader = "--- Оружейные паки (адаптеры тактики) ---",
         WPackFound = "найден",
         WPackMissing = "нет на сервере",
@@ -71,7 +71,8 @@ local PHRASES = {
         DronesChance = "Шанс развернуть дрона",
         DronesSteal = "Разрешить угон чужих дронов",
         DronesStealChance = "Шанс угона дрона",
-        DronesStatus = "Поддержка Drones Rewrite",
+        DronesInstalled = "установлен",
+        DronesMissing = "не установлен",
         DronesAttackBusy = "Атаковать занятые чужие дроны",
         DronesRoleTypes = "Тип дрона по роли бота (выкл = случайно)",
         DronesMaintain = "Обслуживание: топливо и патроны",
@@ -188,7 +189,7 @@ local PHRASES = {
         DebugDraw = "Debug drawing in world (trajectories, paths)",
 
         -- Section 2
-        HeaderLoadout = "Bot Weapon Selection (Loadout & SWEPs)",
+        HeaderLoadout = "Weapons",
         LoadoutEnabled = "Give random weapons on spawn",
         LoadoutStrip = "Strip default sandbox weapons",
         LoadoutMin = "Min weapons count",
@@ -210,7 +211,7 @@ local PHRASES = {
         BtnAddHeldWeapon = "Add weapon from my hands to bot pool",
         BtnGiveHeldWeapon = "Instantly give held weapon to all bots",
         BtnReloadWeapons = "Reload weapons.txt from disk",
-        BtnOpenArsenal = "OPEN ARSENAL: scan + search + filters",
+        BtnOpenArsenal = "Open arsenal",
         WPackHeader = "--- Weapon packs (tactic adapters) ---",
         WPackFound = "detected",
         WPackMissing = "not on server",
@@ -221,7 +222,8 @@ local PHRASES = {
         DronesChance = "Drone deploy chance",
         DronesSteal = "Allow stealing foreign drones",
         DronesStealChance = "Drone steal chance",
-        DronesStatus = "Drones Rewrite support",
+        DronesInstalled = "installed",
+        DronesMissing = "not installed",
         DronesAttackBusy = "Attack busy foreign drones",
         DronesRoleTypes = "Drone type by bot role (off = random)",
         DronesMaintain = "Maintenance: fuel and ammo",
@@ -338,7 +340,7 @@ local PHRASES = {
         DebugDraw = "Візуалізація налагодження у світі (траєкторії, шляхи)",
 
         -- Секція 2
-        HeaderLoadout = "Вибір зброї ботів (Loadout & SWEPs)",
+        HeaderLoadout = "Зброя",
         LoadoutEnabled = "Видавати випадкову зброю при спавні",
         LoadoutStrip = "Очищати дефолтні тули (Sandbox)",
         LoadoutMin = "Мін. кількість стволів",
@@ -360,7 +362,7 @@ local PHRASES = {
         BtnAddHeldWeapon = "Взяти ствол з рук і додати в пул ботів",
         BtnGiveHeldWeapon = "Миттєво видати ствол з рук усім ботам",
         BtnReloadWeapons = "Перезавантажити weapons.txt з диска",
-        BtnOpenArsenal = "ВІДКРИТИ АРСЕНАЛ: скан + пошук + фільтри",
+        BtnOpenArsenal = "Відкрити арсенал",
         WPackHeader = "--- Збройові паки (адаптери тактики) ---",
         WPackFound = "знайдено",
         WPackMissing = "немає на сервері",
@@ -371,7 +373,8 @@ local PHRASES = {
         DronesChance = "Шанс розгорнути дрона",
         DronesSteal = "Дозволити викрадення чужих дронів",
         DronesStealChance = "Шанс викрадення дрона",
-        DronesStatus = "Підтримка Drones Rewrite",
+        DronesInstalled = "встановлений",
+        DronesMissing = "не встановлений",
         DronesAttackBusy = "Атакувати зайняті чужі дрони",
         DronesRoleTypes = "Тип дрона за роллю бота (викл = випадково)",
         DronesMaintain = "Обслуговування: пальне і патрони",
@@ -488,7 +491,7 @@ local PHRASES = {
         DebugDraw = "Dibujo de depuración en el mundo (trayectorias, rutas)",
 
         -- Sección 2
-        HeaderLoadout = "Selección de armas de bots (Loadout & SWEPs)",
+        HeaderLoadout = "Armas",
         LoadoutEnabled = "Dar armas aleatorias al aparecer",
         LoadoutStrip = "Quitar herramientas predeterminadas (Sandbox)",
         LoadoutMin = "Nº mínimo de armas",
@@ -510,7 +513,7 @@ local PHRASES = {
         BtnAddHeldWeapon = "Tomar el arma en mano y añadirla al pool de bots",
         BtnGiveHeldWeapon = "Entregar al instante el arma en mano a todos los bots",
         BtnReloadWeapons = "Recargar weapons.txt desde el disco",
-        BtnOpenArsenal = "ABRIR ARSENAL: escaneo + búsqueda + filtros",
+        BtnOpenArsenal = "Abrir arsenal",
         WPackHeader = "--- Packs de armas (adaptadores de táctica) ---",
         WPackFound = "detectado",
         WPackMissing = "no está en el servidor",
@@ -521,7 +524,8 @@ local PHRASES = {
         DronesChance = "Probabilidad de desplegar un dron",
         DronesSteal = "Permitir robar drones ajenos",
         DronesStealChance = "Probabilidad de robar un dron",
-        DronesStatus = "Soporte de Drones Rewrite",
+        DronesInstalled = "instalado",
+        DronesMissing = "no instalado",
         DronesAttackBusy = "Atacar drones ajenos ocupados",
         DronesRoleTypes = "Tipo de dron según el rol del bot (no = aleatorio)",
         DronesMaintain = "Mantenimiento: combustible y munición",
@@ -638,7 +642,7 @@ local PHRASES = {
         DebugDraw = "Desenho de depuração no mundo (trajetórias, caminhos)",
 
         -- Seção 2
-        HeaderLoadout = "Seleção de armas dos bots (Loadout & SWEPs)",
+        HeaderLoadout = "Armas",
         LoadoutEnabled = "Dar armas aleatórias ao nascer",
         LoadoutStrip = "Remover ferramentas padrão (Sandbox)",
         LoadoutMin = "Nº mínimo de armas",
@@ -660,7 +664,7 @@ local PHRASES = {
         BtnAddHeldWeapon = "Pegar a arma da mão e adicionar ao pool dos bots",
         BtnGiveHeldWeapon = "Entregar instantaneamente a arma da mão a todos os bots",
         BtnReloadWeapons = "Recarregar weapons.txt do disco",
-        BtnOpenArsenal = "ABRIR ARSENAL: escaneio + busca + filtros",
+        BtnOpenArsenal = "Abrir arsenal",
         WPackHeader = "--- Packs de armas (adaptadores de tática) ---",
         WPackFound = "detectado",
         WPackMissing = "não está no servidor",
@@ -671,7 +675,8 @@ local PHRASES = {
         DronesChance = "Chance de implantar um drone",
         DronesSteal = "Permitir roubar drones alheios",
         DronesStealChance = "Chance de roubar um drone",
-        DronesStatus = "Suporte ao Drones Rewrite",
+        DronesInstalled = "instalado",
+        DronesMissing = "não instalado",
         DronesAttackBusy = "Atacar drones alheios ocupados",
         DronesRoleTypes = "Tipo de drone pelo papel do bot (desl. = aleatório)",
         DronesMaintain = "Manutenção: combustível e munição",
@@ -837,7 +842,7 @@ local function BuildSettingsMenu(panel, tab, opts)
 
     -- Выбор оружия — в отдельном окне Арсенала (скан + поиск + фильтры)
     GeminiBots.Theme.ButtonGrid(panel, {
-        { label = T("BtnOpenArsenal") or "Открыть Арсенал (скан + поиск)", fn = function()
+        { label = T("BtnOpenArsenal") or "Открыть арсенал", fn = function()
             RunConsoleCommand("geminibots_weapons_menu")
         end },
         { label = T("BtnAddHeldWeapon"), fn = function()
@@ -858,7 +863,8 @@ local function BuildSettingsMenu(panel, tab, opts)
     -- Дроны Drones Rewrite: развертывание, угон и бой с занятыми
     local drrFound = DRONES_REWRITE ~= nil
         and scripted_ents.GetStored("dronesrewrite_base") ~= nil
-    panel:Help(T("DronesStatus") .. ": " .. (drrFound and T("WPackFound") or T("WPackMissing")))
+    panel:Help("Drones Rewrite · "
+        .. (drrFound and T("DronesInstalled") or T("DronesMissing")))
     panel:Help(T("DronesHeader"))
     panel:CheckBox(T("DronesEnabled"), "geminibots_drones_enabled")
     panel:NumSlider(T("DronesMax"), "geminibots_drones_max", 0, 10, 0)

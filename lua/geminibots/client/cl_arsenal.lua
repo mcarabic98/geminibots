@@ -104,6 +104,29 @@ local function TypeLabel(key, lang)
     return t[key] or key
 end
 
+-- Обрезка с многоточием: классы длинные, колонка узкая.
+-- Кэшируется вызывающим (ширина известна только в Paint)
+local function Ellipsize(txt, font, maxW)
+    txt = tostring(txt or "")
+    surface.SetFont(font)
+    if surface.GetTextSize(txt) <= maxW then return txt end
+    local out = ""
+    pcall(function()
+        for _, code in utf8.codes(txt) do
+            local cand = out .. utf8.char(code)
+            if surface.GetTextSize(cand .. "…") > maxW then return end
+            out = cand
+        end
+    end)
+    if out == "" then
+        out = string.sub(txt, 1, math.max(1, math.floor(#txt / 2)))
+        while #out > 1 and surface.GetTextSize(out .. "…") > maxW do
+            out = string.sub(out, 1, #out - 1)
+        end
+    end
+    return out .. "…"
+end
+
 -- Стилизованная кнопка: текст храним в поле, нативный гасим, иначе двоится.
 -- Смена языка идет через тот же SetText.
 local function StyleBtn(b, tall)
@@ -173,9 +196,8 @@ function GeminiBots.OpenArsenal()
         draw.RoundedBox(c, 0, 0, w, h, T.Colors.bg)
         draw.RoundedBoxEx(c, 0, 0, w, 46, T.Colors.header, true, true, false, false)
         GeminiBots.Theme.DrawSpaced(L{
-            ru = "GeminiBots — Арсенал ботов", uk = "GeminiBots — Арсенал ботів",
-            es = "GeminiBots — Arsenal de bots", pt = "GeminiBots — Arsenal dos bots",
-            en = "GeminiBots — Bot Arsenal" },
+            ru = "Арсенал", uk = "Арсенал", es = "Arsenal",
+            pt = "Arsenal", en = "Arsenal" },
             "GeminiTitle", 16, 23, T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
     end
 
@@ -313,14 +335,26 @@ function GeminiBots.OpenArsenal()
             end)
     end
 
+    -- Подписи «Все паки» / «Все типы» — значения по умолчанию списков
+    local function AllPacksLabel()
+        return L{
+            ru = "Все паки", uk = "Усі паки", es = "Todos los packs",
+            pt = "Todos os pacotes", en = "All packs" }
+    end
+    local function AllTypesLabel()
+        return L{
+            ru = "Все типы", uk = "Усі типи", es = "Todos los tipos",
+            pt = "Todos os tipos", en = "All types" }
+    end
+
     -- Фильтр паков: пункты строятся из данных сервера (SWCS и др. подхватятся сами)
     local packBox = vgui.Create("DComboBox", row1)
     frame.PackBox = packBox
     packBox:Dock(LEFT)
     packBox:SetWide(150)
     packBox:DockMargin(8, 0, 0, 0)
-    packBox:SetValue("All")
-    packBox:AddChoice("All", "All")
+    packBox:SetValue(AllPacksLabel())
+    packBox:AddChoice(AllPacksLabel(), "All")
     T.StyleComboFace(packBox)
     packBox.OnSelect = function(_, _, _, key)
         frame.PackFilter = key or "All"
@@ -333,8 +367,8 @@ function GeminiBots.OpenArsenal()
     typeBox:Dock(LEFT)
     typeBox:SetWide(150)
     typeBox:DockMargin(8, 0, 0, 0)
-    typeBox:SetValue(TypeLabel("All"))
-    typeBox:AddChoice(TypeLabel("All"), "All")
+    typeBox:SetValue(AllTypesLabel())
+    typeBox:AddChoice(AllTypesLabel(), "All")
     T.StyleComboFace(typeBox)
     typeBox.OnSelect = function(_, _, _, key)
         frame.TypeFilter = key or "All"
@@ -344,7 +378,7 @@ function GeminiBots.OpenArsenal()
     local chkEnabled = vgui.Create("DCheckBoxLabel", row2)
     chkEnabled:Dock(LEFT)
     chkEnabled:DockMargin(0, 0, 0, 0)
-    chkEnabled:SetFont("GeminiSmall")
+    chkEnabled:SetFont("GeminiText")
     chkEnabled:SetTextColor(T.Colors.muted)    OnLang(function()
         if IsValid(chkEnabled) then
             chkEnabled:SetText(L{
@@ -361,7 +395,7 @@ function GeminiBots.OpenArsenal()
     local chkMissing = vgui.Create("DCheckBoxLabel", row2)
     chkMissing:Dock(LEFT)
     chkMissing:DockMargin(24, 0, 0, 0)
-    chkMissing:SetFont("GeminiSmall")
+    chkMissing:SetFont("GeminiText")
     chkMissing:SetTextColor(T.Colors.muted)
     OnLang(function()
         if IsValid(chkMissing) then
@@ -399,77 +433,17 @@ function GeminiBots.OpenArsenal()
     end
     StyleBtn(btnRescan, 36)
 
-    -- Панель пресетов: выбор типа оружия
-    local presets = vgui.Create("DPanel", frame)
-    presets:Dock(TOP)
-    presets:SetTall(30)
-    presets:DockMargin(4, 0, 4, 0)
-    presets.Paint = function() end
-
-    local presetLabel = vgui.Create("DLabel", presets)
-    presetLabel:Dock(LEFT)
-    presetLabel:SetWide(40)
-    presetLabel:SetFont("GeminiText")
-    presetLabel:SetTextColor(T.Colors.muted)
-    OnLang(function()
-        if IsValid(presetLabel) then
-            presetLabel:SetText(L{
-                ru = "Тип:", uk = "Тип:", es = "Tipo:",
-                pt = "Tipo:", en = "Type:" })
-        end
-    end)
-
-    -- texts — таблица по языкам { ru=..., uk=..., es=..., pt=..., en=... }
-    local function PresetBtn(texts, preset)
-        local b = vgui.Create("DButton", presets)
-        b:Dock(LEFT)
-        b:SetWide(90)
-        b:DockMargin(0, 0, 4, 0)
-        b:SetText(L(texts))
-        OnLang(function()
-            if IsValid(b) then
-                b:SetText(L(texts))
-            end
-        end)
-        b.DoClick = function()
-            net.Start("GeminiBots_SetWeaponPreset")
-            net.WriteString(preset)
-            net.SendToServer()
-        end
-        StyleBtn(b, 26)
-        return b
-    end
-
-    PresetBtn({ ru = "HL2", uk = "HL2", es = "HL2", pt = "HL2", en = "HL2" }, "hl2")
-    PresetBtn({ ru = "M9K", uk = "M9K", es = "M9K", pt = "M9K", en = "M9K" }, "m9k")
-    PresetBtn({ ru = "Пистолеты", uk = "Пістолети", es = "Pistolas",
-        pt = "Pistolas", en = "Pistols" }, "pistols")
-    PresetBtn({ ru = "Винтовки", uk = "Гвинтівки", es = "Fusiles",
-        pt = "Fuzis", en = "Rifles" }, "rifles")
-    PresetBtn({ ru = "Дробь", uk = "Дріб", es = "Escopetas",
-        pt = "Escopetas", en = "Shotguns" }, "shotguns")
-    PresetBtn({ ru = "Снайп.", uk = "Снайп.", es = "Snipers",
-        pt = "Snipers", en = "Snipers" }, "snipers")
-    -- Массовые действия отдельно справа от фильтров типов
-    local bOff = PresetBtn({ ru = "ВЫКЛ", uk = "ВИКЛ", es = "APAGAR",
-        pt = "DESLIGAR", en = "OFF" }, "none")
-    local bAll = PresetBtn({ ru = "ВСЁ", uk = "ВСЕ", es = "TODAS",
-        pt = "TODAS", en = "ALL" }, "all")
-    bOff:Dock(RIGHT)
-    bAll:Dock(RIGHT)
-    bOff:DockMargin(0, 0, 0, 0)
-    bAll:DockMargin(0, 0, 8, 0)
-
-    -- Средняя панель: счетчик сверху, bulk-кнопки парой во всю ширину
+    -- Средняя панель: счетчик слева, массовые действия справа —
+    -- одна пара небольшими кнопками (вкл/выкл всё видимое в списке)
     local mid = vgui.Create("DPanel", frame)
     mid:Dock(TOP)
-    mid:SetTall(58)
-    mid:DockMargin(4, 0, 4, 0)
+    mid:SetTall(34)
+    mid:DockMargin(4, 0, 4, 6)
     mid.Paint = function() end
 
     local countLabel = vgui.Create("DLabel", mid)
-    countLabel:Dock(TOP)
-    countLabel:SetTall(20)
+    countLabel:Dock(LEFT)
+    countLabel:SetWide(340)
     countLabel:SetText("")
     countLabel:SetFont("GeminiSmall")
     countLabel:SetTextColor(T.Colors.muted)
@@ -480,68 +454,48 @@ function GeminiBots.OpenArsenal()
     -- темы без этой строки оставался старый цвет (применяем через ApplyLang)
     OnLang(function()
         if IsValid(countLabel) then countLabel:SetTextColor(T.Colors.muted) end
-        if IsValid(presetLabel) then presetLabel:SetTextColor(T.Colors.muted) end
         if IsValid(chkEnabled) then chkEnabled:SetTextColor(T.Colors.muted) end
         if IsValid(chkMissing) then chkMissing:SetTextColor(T.Colors.muted) end
     end)
 
-    local bulkDefs = {
-        { label = L{
-            ru = "Вкл. видимые", uk = "Увімк. видимі", es = "Activar visibles",
-            pt = "Ativar visíveis", en = "Enable visible" },
-          tip = L{
-            ru = "Включить всё видимое в списке", uk = "Увімкнути все видиме у списку",
-            es = "Activar todo lo visible en la lista", pt = "Ativar tudo que está visível na lista",
-            en = "Enable all listed" },
-          fn = function()
+    local function BulkBtn(texts, tips, active)
+        local b = vgui.Create("DButton", mid)
+        b:Dock(RIGHT)
+        b:SetWide(130)
+        b:DockMargin(6, 0, 0, 0)
+        b:SetText(L(texts))
+        OnLang(function()
+            if IsValid(b) then
+                b:SetText(L(texts))
+                T.Tooltip(b, L(tips))
+            end
+        end)
+        T.Tooltip(b, L(tips))
+        b.DoClick = function()
             local visible = frame:GetVisibleClasses()
             if #visible == 0 then return end
             local payload = {}
             for _, class in ipairs(visible) do
-                table.insert(payload, { class = class, active = true })
+                table.insert(payload, { class = class, active = active })
             end
             SendBulk(payload)
-        end },
-        { label = L{
-            ru = "Выкл. видимые", uk = "Вимк. видимі", es = "Desactivar visibles",
-            pt = "Desativar visíveis", en = "Disable visible" },
-          tip = L{
-            ru = "Выключить всё видимое в списке", uk = "Вимкнути все видиме у списку",
-            es = "Desactivar todo lo visible en la lista", pt = "Desativar tudo que está visível na lista",
-            en = "Disable all listed" },
-          fn = function()
-            local visible = frame:GetVisibleClasses()
-            if #visible == 0 then return end
-            local payload = {}
-            for _, class in ipairs(visible) do
-                table.insert(payload, { class = class, active = false })
-            end
-            SendBulk(payload)
-        end },
-    }
-    local bulkRows = T.ButtonGrid(mid, bulkDefs, true)
-    frame.BulkBtns = bulkRows[1] and bulkRows[1].GeminiBtns or {}
-    OnLang(function()
-        local btns = frame.BulkBtns or {}
-        if IsValid(btns[1]) then
-            btns[1].btnLabel = L{
-                ru = "Вкл. видимые", uk = "Увімк. видимі", es = "Activar visibles",
-                pt = "Ativar visíveis", en = "Enable visible" }
-            T.Tooltip(btns[1], L{
-                ru = "Включить всё видимое в списке", uk = "Увімкнути все видиме у списку",
-                es = "Activar todo lo visible en la lista", pt = "Ativar tudo que está visível na lista",
-                en = "Enable all listed" })
         end
-        if IsValid(btns[2]) then
-            btns[2].btnLabel = L{
-                ru = "Выкл. видимые", uk = "Вимк. видимі", es = "Desactivar visibles",
-                pt = "Desativar visíveis", en = "Disable visible" }
-            T.Tooltip(btns[2], L{
-                ru = "Выключить всё видимое в списке", uk = "Вимкнути все видиме у списку",
-                es = "Desactivar todo lo visible en la lista", pt = "Desativar tudo que está visível na lista",
-                en = "Disable all listed" })
-        end
-    end)
+        StyleBtn(b, 24)
+        return b
+    end
+
+    BulkBtn({
+        ru = "Вкл. видимые", uk = "Увімк. видимі", es = "Activar visibles",
+        pt = "Ativar visíveis", en = "Enable visible" }, {
+        ru = "Включить всё видимое в списке", uk = "Увімкнути все видиме у списку",
+        es = "Activar todo lo visible en la lista", pt = "Ativar tudo que está visível na lista",
+        en = "Enable all listed" }, true)
+    BulkBtn({
+        ru = "Выкл. видимые", uk = "Вимк. видимі", es = "Desactivar visibles",
+        pt = "Desativar visíveis", en = "Disable visible" }, {
+        ru = "Выключить всё видимое в списке", uk = "Вимкнути все видиме у списку",
+        es = "Desactivar todo lo visible en la lista", pt = "Desativar tudo que está visível na lista",
+        en = "Disable all listed" }, false)
 
     -- Список
     local scroll = vgui.Create("DScrollPanel", frame)
@@ -597,15 +551,17 @@ function GeminiBots.OpenArsenal()
         table.sort(types)
         if IsValid(self.PackBox) then
             self.PackBox:Clear()
-            self.PackBox:AddChoice("All", "All")
+            self.PackBox:AddChoice(AllPacksLabel(), "All")
             for _, p in ipairs(packs) do self.PackBox:AddChoice(p, p) end
-            self.PackBox:SetValue(self.PackFilter or "All")
+            self.PackBox:SetValue(self.PackFilter == "All" and AllPacksLabel()
+                or (self.PackFilter or "All"))
         end
         if IsValid(self.TypeBox) then
             self.TypeBox:Clear()
-            self.TypeBox:AddChoice(TypeLabel("All"), "All")
+            self.TypeBox:AddChoice(AllTypesLabel(), "All")
             for _, t in ipairs(types) do self.TypeBox:AddChoice(TypeLabel(t), t) end
-            self.TypeBox:SetValue(TypeLabel(self.TypeFilter or "All"))
+            self.TypeBox:SetValue(self.TypeFilter == "All" and AllTypesLabel()
+                or TypeLabel(self.TypeFilter or "other"))
         end
     end
 
@@ -632,58 +588,48 @@ function GeminiBots.OpenArsenal()
 
         for _, e in ipairs(data) do
             local entry = e
-            local special = entry.available == false or entry.broken or entry.compatible == false
+            local lang = GeminiBots.GetMenuLang()
+
+            -- Плоская строка колонками: галка | пак | название | тип | класс.
+            -- Включенность показывает цветная галка, статус — цвет названия
             local row = vgui.Create("DPanel", self.ListPanel)
             row:Dock(TOP)
-            row:SetTall(28)
-            row:DockMargin(0, 0, 0, 2)
+            row:SetTall(26)
             row.Paint = function(_, w, h)
-                local bg
-                if entry.available == false or entry.broken then
-                    bg = Color(70, 40, 40, 255)
-                elseif entry.compatible == false then
-                    bg = Color(60, 55, 40, 255)
-                elseif entry.active then
-                    bg = T.Colors.accent
-                else
-                    bg = T.Colors.row
-                end
-                GeminiBots.Theme.RBox(0, 0, w, h, T.Corner(), bg)
+                surface.SetDrawColor(T.Colors.border)
+                surface.DrawRect(0, h - 1, w, 1)
             end
-            -- Слева имя с типом, справа приглушенно класс (он же в тултипе)
-            local rowText = special and Color(235, 235, 240) or T.Colors.text
-            if entry.active and not special then rowText = Color(255, 255, 255) end
 
-            local chk = vgui.Create("DCheckBoxLabel", row)
+            local statusColor
+            if entry.available == false or entry.broken then
+                statusColor = T.Colors.red
+            elseif entry.compatible == false then
+                statusColor = Color(204, 148, 64)
+            end
+
+            -- Цветная галка: акцентный квадрат с птичкой из линий
+            local chk = vgui.Create("DCheckBox", row)
             chk:Dock(LEFT)
             chk:DockMargin(6, 0, 0, 0)
-            chk:SetWide(430)
-            chk:SetFont("GeminiSmall")
-            chk:SetTextColor(rowText)
-            local lang = GeminiBots.GetMenuLang()
-            local label = string.format("[%s] %s <%s>",
-                entry.pack or "?", entry.name or "", TypeLabel(entry.wtype or "other", lang))
-            if entry.available == false then
-                label = label .. ({
-                    ru = " [НЕТ НА СЕРВЕРЕ]", uk = " [НЕМАЄ НА СЕРВЕРІ]",
-                    es = " [NO INSTALADA]", pt = " [NÃO INSTALADA]",
-                    en = " [MISSING]" })[lang or "en"]
+            chk:SetWide(22)
+            chk:SetChecked(entry.active == true)
+            function chk:Paint(w, h)
+                local d = 14
+                local x, y = (w - d) / 2, (h - d) / 2
+                if self:GetChecked() then
+                    T.RBox(x, y, d, d, 3, T.Colors.accent)
+                    surface.SetDrawColor(255, 255, 255, 255)
+                    surface.DrawLine(x + 3, y + 7, x + 6, y + 10)
+                    surface.DrawLine(x + 6, y + 10, x + 11, y + 4)
+                else
+                    T.RBox(x, y, d, d, 3, T.Colors.input)
+                    surface.SetDrawColor(T.Colors.border.r, T.Colors.border.g, T.Colors.border.b, 255)
+                    surface.DrawRect(x, y, d, 1)
+                    surface.DrawRect(x, y + d - 1, d, 1)
+                    surface.DrawRect(x, y, 1, d)
+                    surface.DrawRect(x + d - 1, y, 1, d)
+                end
             end
-            if entry.compatible == false then
-                label = label .. ({
-                    ru = " [НЕ ДЛЯ БОТОВ]", uk = " [НЕ ДЛЯ БОТІВ]",
-                    es = " [NO PARA BOTS]", pt = " [INCOMPATÍVEL COM BOTS]",
-                    en = " [BOT-INCOMPATIBLE]" })[lang or "en"]
-            end
-            if entry.broken then
-                label = label .. ({
-                    ru = " [ОШИБКА]", uk = " [ПОМИЛКА]",
-                    es = " [ROTO]", pt = " [COM ERRO]",
-                    en = " [BROKEN]" })[lang or "en"]
-            end
-            chk:SetText(label)
-            chk:SetValue(entry.active and 1 or 0)
-            chk:SetTooltip(entry.class)
             chk.OnChange = function(_, val)
                 SendToggle(entry.class, val)
                 -- Оптимистично обновляем кеш, чтобы не мигало
@@ -693,22 +639,40 @@ function GeminiBots.OpenArsenal()
                     if IsValid(frame) then frame:RefreshList() end
                 end)
             end
+            T.Tooltip(row, entry.class)
 
-            local nameLabel = vgui.Create("DLabel", row)
-            nameLabel:Dock(FILL)
-            nameLabel:DockMargin(8, 0, 4, 0)
-            nameLabel:SetText(entry.class)
-            nameLabel:SetFont("GeminiSmall")
-            -- На цветных строках приглушенный не читается: там белый
-            nameLabel:SetTextColor((entry.active or special)
-                and Color(235, 235, 240) or T.Colors.muted)
-            nameLabel:SetContentAlignment(6)
-            nameLabel:SetTooltip(entry.name or entry.class)
+            -- Название без повтора пака (M9K не двоится) и без скобок:
+            -- статус — суффикс через точку, цвет подсвечивает
+            local pack = entry.pack or "?"
+            local name = entry.name or ""
+            local packLow = string.lower(pack)
+            if packLow ~= "" and packLow ~= "?"
+                and string.sub(string.lower(name), 1, #packLow) == packLow then
+                name = string.Trim(string.sub(name, #packLow + 1):gsub("^[%s_%-]+", ""))
+            end
+            if entry.available == false then
+                name = name .. ({
+                    ru = " · нет на сервере", uk = " · немає на сервері",
+                    es = " · no instalada", pt = " · não instalada",
+                    en = " · missing" })[lang or "en"]
+            elseif entry.compatible == false then
+                name = name .. ({
+                    ru = " · не для ботов", uk = " · не для ботів",
+                    es = " · no para bots", pt = " · incompatível com bots",
+                    en = " · bot-incompatible" })[lang or "en"]
+            elseif entry.broken then
+                name = name .. ({
+                    ru = " · ошибка", uk = " · помилка",
+                    es = " · roto", pt = " · com erro",
+                    en = " · broken" })[lang or "en"]
+            end
 
+            -- Колонки: слева пак, затем название, тип, справа класс.
+            -- RIGHT докается раньше — правее; длинные тексты режем с «…»
             if entry.available == false then
                 local btnDel = vgui.Create("DButton", row)
                 btnDel:Dock(RIGHT)
-                btnDel:SetWide(70)
+                btnDel:SetWide(50)
                 btnDel:SetText("X")
                 btnDel:SetTooltip(L{
                     ru = "Удалить из weapons.txt", uk = "Видалити з weapons.txt",
@@ -720,8 +684,59 @@ function GeminiBots.OpenArsenal()
                     net.WriteString(delClass)
                     net.SendToServer()
                 end
-                StyleBtn(btnDel, 24)
+                StyleBtn(btnDel, 22)
             end
+
+            local classL = vgui.Create("DPanel", row)
+            classL:Dock(RIGHT)
+            classL:DockMargin(8, 0, 6, 0)
+            classL:SetWide(250)
+            classL.GeminiTxt = entry.class or ""
+            classL.GeminiForW = nil
+            classL.Paint = function(self, w, h)
+                if self.GeminiForW ~= w then
+                    self.GeminiShown = Ellipsize(self.GeminiTxt, "GeminiSmall", w - 4)
+                    self.GeminiForW = w
+                end
+                draw.SimpleText(self.GeminiShown, "GeminiSmall", w - 2, h / 2,
+                    T.Colors.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+            end
+
+            local typeL = vgui.Create("DPanel", row)
+            typeL:Dock(RIGHT)
+            typeL:DockMargin(6, 0, 0, 0)
+            typeL:SetWide(86)
+            typeL.GeminiTxt = TypeLabel(entry.wtype or "other", lang)
+            typeL.Paint = function(self, w, h)
+                draw.SimpleText(self.GeminiTxt, "GeminiSmall", 2, h / 2,
+                    T.Colors.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            end
+
+            local packL = vgui.Create("DPanel", row)
+            packL:Dock(LEFT)
+            packL:DockMargin(4, 0, 2, 0)
+            packL:SetWide(76)
+            packL.GeminiTxt = pack
+            packL.Paint = function(self, w, h)
+                draw.SimpleText(self.GeminiTxt, "GeminiSmall", 2, h / 2,
+                    T.Colors.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            end
+
+            -- Название последним (FILL): иначе съест ширину колонок
+            local nameL = vgui.Create("DPanel", row)
+            nameL:Dock(FILL)
+            nameL:DockMargin(4, 0, 4, 0)
+            nameL.GeminiTxt = name
+            nameL.GeminiForW = nil
+            nameL.Paint = function(self, w, h)
+                if self.GeminiForW ~= w then
+                    self.GeminiShown = Ellipsize(self.GeminiTxt, "GeminiText", w - 4)
+                    self.GeminiForW = w
+                end
+                draw.SimpleText(self.GeminiShown, "GeminiText", 2, h / 2,
+                    statusColor or T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            end
+            T.Tooltip(nameL, entry.name or entry.class)
         end
     end
 
