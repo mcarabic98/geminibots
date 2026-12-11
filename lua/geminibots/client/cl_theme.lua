@@ -10,6 +10,9 @@ GeminiBots = GeminiBots or {}
 GeminiBots.Theme = GeminiBots.Theme or {}
 
 local T = GeminiBots.Theme
+local RNDX = GeminiBots.RNDX
+
+RNDX.SetLegacyGamma(true)
 
 -- Палитры в стиле HL2: темная по умолчанию, светлая на выбор.
 -- Все Paint читают T.Colors вживую, поэтому смена темы мгновенная.
@@ -72,7 +75,7 @@ CreateClientConVar("geminibots_menu_particles_accent", "1", true, false,
 CreateClientConVar("geminibots_menu_lang", "auto", true, false,
     "Язык меню GeminiBots: auto/ru/uk/es/pt-br/en (auto = как в GMod)")
 CreateClientConVar("geminibots_menu_logo", "0", true, false,
-    "Лого GeminiBots в шапке: 0 голова-бот / 1 радар-свип / 2 вейпоинт-ромб")
+    "Лого GeminiBots в шапке: силуэт пользователя Lucide")
 
 -- Описания клиентских конваров для тултипов
 GeminiBots.ConVarDescs = GeminiBots.ConVarDescs or {}
@@ -86,7 +89,7 @@ GeminiBots.ConVarDescs["geminibots_menu_sounds"] = "Звуки кликов в �
 GeminiBots.ConVarDescs["geminibots_menu_particles"] = "Частицы на фоне меню GeminiBots: выкл/созвездие/снег/дождь/искры"
 GeminiBots.ConVarDescs["geminibots_menu_particles_accent"] = "Частицы в цвете акцента (выкл = белые)"
 GeminiBots.ConVarDescs["geminibots_menu_lang"] = "Язык меню: авто (как в GMod) / русский / українська / español / português / english"
-GeminiBots.ConVarDescs["geminibots_menu_logo"] = "Лого в шапке меню: голова-бот / радар-свип / вейпоинт-ромб"
+GeminiBots.ConVarDescs["geminibots_menu_logo"] = "Лого в шапке меню: силуэт пользователя Lucide"
 GeminiBots.ConVarDescs["geminibots_menu_font"] = "Шрифт меню GeminiBots (Roboto и похожие)"
 
 -- Масштаб и скругление (читаются вживую каждым Paint)
@@ -250,12 +253,22 @@ cvars.AddChangeCallback("geminibots_menu_accent", function(_, _, newVal)
     end
 end)
 
-cvars.AddChangeCallback("geminibots_menu_scale", function()
+local function RefreshLayout()
     T.BuildFonts()
-    if GeminiBots.RefreshOpenWindows then
-        GeminiBots.RefreshOpenWindows()
-    end
-end)
+    -- Слайдер масштаба не удаляем из-под курсора во время перетаскивания.
+    timer.Create("GeminiBots_MenuRelayout", 0.05, 0, function()
+        if input.IsMouseDown(MOUSE_LEFT) then return end
+        timer.Remove("GeminiBots_MenuRelayout")
+        if GeminiBots.RefreshOpenWindows then
+            GeminiBots.RefreshOpenWindows(true)
+        end
+        local ask = GeminiBots.AskFrame
+        if IsValid(ask) and ask.Relayout then ask:Relayout() end
+    end)
+end
+
+cvars.AddChangeCallback("geminibots_menu_scale", RefreshLayout, "GeminiBots_MenuScale")
+cvars.AddChangeCallback("geminibots_menu_font", RefreshLayout, "GeminiBots_MenuFont")
 
 -- Запись конвара с учетом репликации: серверные только через сервер,
 -- клиентские напрямую (иначе "Unknown command" и тишина)
@@ -269,50 +282,26 @@ function T.WriteConVar(name, strVal)
     end
 end
 
-T.BuildFonts()
-
 function T.ClickSound()
     local cv = GetConVar("geminibots_menu_sounds")
     if cv and not cv:GetBool() then return end
     surface.PlaySound("garrysmod/ui_click.wav")
 end
 
--- Гладкий скругленный прямоугольник: штатный draw.RoundedBox дает
--- лесенку на углах, здесь больше сегментов — край ровнее.
--- (Полного AA в 2D движка нет, но ступеньки заметно мельче.)
-function T.RBox(x, y, w, h, r, color, seg)
-    seg = seg or 20
-    r = math.min(r or 0, w / 2, h / 2)
-    -- Сбрасываем текстуру: полигоны с привязанной текстурой дают мусор
-    draw.NoTexture()
-    surface.SetDrawColor(color)
-    if r <= 0 then
-        surface.DrawRect(x, y, w, h)
-        return
-    end
-    surface.DrawRect(x + r, y, w - 2 * r, h)
-    surface.DrawRect(x, y + r, w, h - 2 * r)
-    -- Нахлест на 1px поверх стыков с веерами: иначе на границе
-    -- треугольников и ректов просвечивает волосяная щель.
-    -- Только для непрозрачных заливок: на полупрозрачных (ховер)
-    -- двойное смешивание само даст видимые полосы
-    if (color.a or 255) >= 255 then
-        surface.DrawRect(x + r - 1, y, 2, h)
-        surface.DrawRect(x + w - r - 1, y, 2, h)
-        surface.DrawRect(x, y + r - 1, w, 2)
-        surface.DrawRect(x, y + h - r - 1, w, 2)
-    end
-    local starts = { 180, 270, 0, 90 }
-    local cx = { x + r, x + w - r, x + w - r, x + r }
-    local cy = { y + r, y + r, y + h - r, y + h - r }
-    for i = 1, 4 do
-        local pts = { { x = cx[i], y = cy[i] } }
-        for j = 0, seg do
-            local a = math.rad(starts[i] + j * 90 / seg)
-            pts[#pts + 1] = { x = cx[i] + math.cos(a) * r, y = cy[i] + math.sin(a) * r }
-        end
-        surface.DrawPoly(pts)
-    end
+-- Общая отрисовка RNDX; вызовы темы сохраняют прежний порядок аргументов.
+function T.RBox(x, y, w, h, r, color)
+    if w <= 0 or h <= 0 then return end
+    r = math.Clamp(r or 0, 0, math.min(w, h) / 2)
+    RNDX.Rect(x, y, w, h):Rad(r):Color(color):Draw()
+end
+
+function T.RBoxEx(r, x, y, w, h, color, tl, tr, bl, br)
+    if w <= 0 or h <= 0 then return end
+    r = math.Clamp(r or 0, 0, math.min(w, h) / 2)
+    RNDX.Rect(x, y, w, h)
+        :Radii(tl ~= false and r or 0, tr ~= false and r or 0,
+            bl ~= false and r or 0, br ~= false and r or 0)
+        :Color(color):Draw()
 end
 
 -- Режимы частиц фона меню
@@ -358,6 +347,22 @@ function T.Mix(a, b, t)
         math.Round(Lerp(t, a.g, b.g)),
         math.Round(Lerp(t, a.b, b.b)),
         math.Round(Lerp(t, a.a or 255, b.a or 255)))
+end
+
+-- Выбираем читаемый цвет надписей для любого пользовательского акцента.
+local contrastDark, contrastLight = Color(24, 24, 24), Color(255, 255, 255)
+local function LinearChannel(v)
+    v = v / 255
+    if v <= 0.04045 then return v / 12.92 end
+    return ((v + 0.055) / 1.055) ^ 2.4
+end
+
+function T.ContrastColor(bg)
+    local luminance = 0.2126 * LinearChannel(bg.r)
+        + 0.7152 * LinearChannel(bg.g) + 0.0722 * LinearChannel(bg.b)
+    local darkContrast = (luminance + 0.05) / (LinearChannel(24) + 0.05)
+    local lightContrast = 1.05 / (luminance + 0.05)
+    return darkContrast >= lightContrast and contrastDark or contrastLight
 end
 
 --------------------------------------------------------------------------------
@@ -505,7 +510,7 @@ end)
 
 -- Скругленная карточка-фон
 function T.PaintCard(_, w, h)
-    draw.RoundedBox(T.Corner(), 0, 0, w, h, T.Colors.card)
+    T.RBox(0, 0, w, h, T.Corner(), T.Colors.card)
 end
 
 -- Слайдеры-шансы: показываем процентами, храним дробью
@@ -1056,17 +1061,18 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
         local cy = h / 2
         -- Плавная заливка: отображаемое догоняет целевое
         self.dfrac = Lerp(FrameTime() * 14, self.dfrac or self.frac or 0, self.frac or 0)
-        draw.RoundedBox(2, 0, cy - 2, w, 4, T.Colors.input)
+        T.RBox(0, cy - 2, w, 4, 2, T.Colors.input)
         local kd = T.SZ(12)
         -- Кружок не выезжает за края дорожки
         local fx = math.Clamp((self.dfrac or 0) * w, kd / 2, math.max(kd / 2, w - kd / 2))
-        draw.RoundedBox(2, 0, cy - 2, fx, 4, T.Colors.accent)
-        draw.RoundedBox(kd / 2, fx - kd / 2, cy - kd / 2, kd, kd, T.Colors.text)
+        T.RBox(0, cy - 2, fx, 4, 2, T.Colors.accent)
+        T.RBox(fx - kd / 2, cy - kd / 2, kd, kd, kd / 2, T.Colors.text)
     end
 
     local function ApplyText(t)
         local raw = string.gsub(t or "", "%%", "")
-        local v = tonumber(raw) or min
+        local v = tonumber(raw)
+        if not v then return end
         if isPct then v = v / 100 end
         v = math.Clamp(v, min, max)
         ApplyFrac((v - min) / math.max(1e-9, max - min))
@@ -1090,8 +1096,9 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
         self.btnLabel = cur
     end
     vbox.DoClick = function()
-        T.ClickSound()
-        T.AskText(label, ConVarValue(), true, nil, function(v)
+        local initial = ConVarValue()
+        if isPct then initial = initial * 100 end
+        T.AskText(label, initial, true, nil, function(v)
             ApplyText(v)
         end)
     end
@@ -1123,7 +1130,7 @@ function T.AccentButton(parent, label)
             T.RBox(0, 0, w, h, c, bgc)
         end
         T.DrawSpaced(self.btnLabel, self.btnFont or "GeminiText", w / 2, h / 2,
-            T.Colors.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1)
+            T.ContrastColor(bgc), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1)
     end
     -- Звук клика уже играет в OnMousePressed: дефолтный DoClick со звуком
     -- давал бы второй звук на кнопках без своего обработчика
@@ -1143,7 +1150,7 @@ function T.StyleTextEntry(entry)
     entry:SetPaintBackground(false)
     local OldPaint = entry.Paint
     entry.Paint = function(self, w, h)
-        draw.RoundedBox(math.min(T.Corner(), math.floor(h / 2)), 0, 0, w, h, T.Colors.input)
+        T.RBox(0, 0, w, h, math.min(T.Corner(), math.floor(h / 2)), T.Colors.input)
         self:DrawTextEntryText(T.Colors.text, T.Colors.accent, T.Colors.text)
     end
 end
@@ -1153,7 +1160,7 @@ function T.StyleComboFace(box)
     box:SetTextColor(T.Colors.text)
     box:SetFont("GeminiText")
     function box:Paint(w, h)
-        draw.RoundedBox(math.min(T.Corner(), math.floor(h / 2)), 0, 0, w, h, T.Colors.input)
+        T.RBox(0, 0, w, h, math.min(T.Corner(), math.floor(h / 2)), T.Colors.input)
     end
     function box:PaintOver(w, h)
         draw.SimpleText(self:GetText(), "GeminiText", 8, h / 2,
@@ -1201,17 +1208,18 @@ function T.StyleScroll(scroll)
     if IsValid(bar.btnUp) then function bar.btnUp:Paint() end end
     if IsValid(bar.btnDown) then function bar.btnDown:Paint() end end
     function bar.btnGrip:Paint(w, h)
-        draw.RoundedBox(3, 0, 0, w, h, T.Colors.accent)
+        T.RBox(0, 0, w, h, 3, T.Colors.accent)
     end
 end
 
--- Блюр фона за окном (вызывать в начале Paint фрейма).
--- Сила = число проходов (конвар geminibots_menu_blur 0-3, 0 = Выкл).
+-- Блюр всего фона за окном; уровень и fade задают силу размытия.
 function T.DrawBlur(frame)
-    local passes = T.BlurPasses()
-    for i = 1, passes do
-        Derma_DrawBackgroundBlur(frame, CurTime())
-    end
+    local intensity = T.BlurPasses() * frame:GetAlpha() / 255
+    if intensity <= 0 then return end
+    local x, y = frame:LocalToScreen(0, 0)
+    local clipping = DisableClipping(true)
+    RNDX.Rect(-x, -y, ScrW(), ScrH()):Rad(0):Blur(intensity):Draw()
+    DisableClipping(clipping)
 end
 
 function T.BlurPasses()
@@ -1383,8 +1391,6 @@ function T.AskText(title, initial, isNumeric, onLive, onConfirm, onCancel)
     if not f then
         f = vgui.Create("DFrame")
         GeminiBots.AskFrame = f
-        f:SetSize(T.SZ(400), T.SZ(150))
-        f:Center()
         f:SetTitle("")
         f:ShowCloseButton(false)
         f.OnRemove = function()
@@ -1394,20 +1400,17 @@ function T.AskText(title, initial, isNumeric, onLive, onConfirm, onCancel)
         function f:Paint(w, h)
             T.DrawBlur(self)
             local c = T.Corner()
-            draw.RoundedBox(c, 0, 0, w, h, T.Colors.bg)
-            draw.RoundedBoxEx(c, 0, 0, w, 44, T.Colors.header, true, true, false, false)
-            T.DrawSpaced(self.GeminiTitle or "", "GeminiTitle", 14, 24,
+            T.RBox(0, 0, w, h, c, T.Colors.bg)
+            T.RBoxEx(c, 0, 0, w, T.SZ(44), T.Colors.header, true, true, false, false)
+            T.DrawSpaced(self.GeminiTitle or "", "GeminiTitle", T.SZ(14), T.SZ(24),
                 T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1)
         end
-        local FW = T.SZ(400)
         local xBtn = vgui.Create("DButton", f)
         xBtn:SetText("")
-        xBtn:SetSize(44, 44)
-        xBtn:SetPos(FW - 44, 0)
         xBtn.hover = 0
         function xBtn:Paint(w, h)
             self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
-            draw.RoundedBoxEx(T.Corner(), 0, 0, w, h,
+            T.RBoxEx(T.Corner(), 0, 0, w, h,
                 ColorAlpha(T.Colors.red, self.hover * 255), false, true, false, false)
             draw.SimpleText("✕", "GeminiTitle", w / 2, h / 2,
                 T.Colors.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -1417,25 +1420,36 @@ function T.AskText(title, initial, isNumeric, onLive, onConfirm, onCancel)
             if f.GeminiFinish then f.GeminiFinish(false) end
         end
         local entry = vgui.Create("DTextEntry", f)
-        entry:SetPos(10, 54)
-        entry:SetSize(FW - 20, T.SZ(30))
         entry:SetFont("GeminiText")
         T.StyleTextEntry(entry)
         f.GeminiEntry = entry
-        local bw = math.floor((FW - 20 - 8) / 2)
-        local by = 54 + T.SZ(30) + 10
         local bOk = T.AccentButton(f, "OK")
         bOk:Dock(NODOCK)
-        bOk:SetPos(10, by)
-        bOk:SetSize(bw, T.SZ(30))
         f.GeminiOk = bOk
         local bNo = T.AccentButton(f, GeminiBots.LangStr{
             ru = "Отмена", uk = "Скасувати", es = "Cancelar",
             pt = "Cancelar", en = "Cancel" })
         bNo:Dock(NODOCK)
-        bNo:SetPos(10 + bw + 8, by)
-        bNo:SetSize(FW - 20 - bw - 8, T.SZ(30))
         f.GeminiNo = bNo
+        function f:Relayout()
+            local fw, header = T.SZ(400), T.SZ(44)
+            local gap, pad, row = T.SZ(8), T.SZ(10), T.SZ(30)
+            self:SetSize(fw, T.SZ(150))
+            self.GeminiHeaderHeight = header
+            xBtn:SetSize(header, header)
+            xBtn:SetPos(fw - header, 0)
+            entry:SetPos(pad, header + pad)
+            entry:SetSize(fw - 2 * pad, row)
+            local buttonW = math.floor((fw - 2 * pad - gap) / 2)
+            local buttonY = header + 2 * pad + row
+            bOk:SetPos(pad, buttonY)
+            bOk:SetSize(buttonW, row)
+            bNo:SetPos(pad + buttonW + gap, buttonY)
+            bNo:SetSize(fw - 2 * pad - buttonW - gap, row)
+            T.ClampToScreen(self)
+        end
+        f:Relayout()
+        f:Center()
         f.Think = function(self)
             if input.WasKeyPressed(KEY_ESCAPE) and self.GeminiFinish then
                 self.GeminiFinish(false)
@@ -1449,6 +1463,7 @@ function T.AskText(title, initial, isNumeric, onLive, onConfirm, onCancel)
     f.GeminiTitle = title or ""
     f.GeminiDone = false
     local entry = f.GeminiEntry
+    entry.OnChange = nil
     entry:SetNumeric(isNumeric and true or false)
     entry:SetText(tostring(initial or ""))
     entry:RequestFocus()
@@ -1498,7 +1513,7 @@ function T.MakeDraggable(frame, headerH)
     function frame:OnMousePressed(code)
         if code == MOUSE_LEFT then
             local _, y = self:CursorPos()
-            if y ~= nil and y < headerH then
+            if y ~= nil and y < (self.GeminiHeaderHeight or headerH) then
                 self.GeminiDrag = { x = gui.MouseX() - self:GetX(), y = gui.MouseY() - self:GetY() }
                 self:MouseCapture(true)
             end

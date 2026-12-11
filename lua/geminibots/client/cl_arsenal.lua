@@ -146,7 +146,7 @@ local function StyleBtn(b, tall)
         local txt = self.btnText or ""
         if txt ~= "" then
             GeminiBots.Theme.DrawSpaced(txt, "GeminiText", w / 2, h / 2,
-                T.Colors.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1)
+                T.ContrastColor(bgc), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1)
         end
     end
     local OldClick = b.DoClick
@@ -175,7 +175,8 @@ function GeminiBots.OpenArsenal()
     local frame = vgui.Create("DFrame")
     frame:SetTitle("")
     frame:ShowCloseButton(false)
-    frame:SetSize(880, 620)
+    frame:SetSize(math.min(ScrW() * 0.95, T.SZ(880)),
+        math.min(ScrH() * 0.9, T.SZ(620)))
     frame:Center()
     T.LoadWinPos("arsenal", frame)
     -- Как настройки: мышь окну, клавиатура игре (печать через диалог)
@@ -193,8 +194,8 @@ function GeminiBots.OpenArsenal()
     function frame:Paint(w, h)
         T.DrawBlur(self)
         local c = T.Corner()
-        draw.RoundedBox(c, 0, 0, w, h, T.Colors.bg)
-        draw.RoundedBoxEx(c, 0, 0, w, 46, T.Colors.header, true, true, false, false)
+        T.RBox(0, 0, w, h, c, T.Colors.bg)
+        T.RBoxEx(c, 0, 0, w, 46, T.Colors.header, true, true, false, false)
         GeminiBots.Theme.DrawSpaced(L{
             ru = "Арсенал", uk = "Арсенал", es = "Arsenal",
             pt = "Arsenal", en = "Arsenal" },
@@ -208,7 +209,7 @@ function GeminiBots.OpenArsenal()
     closeBtn.hover = 0
     function closeBtn:Paint(w, h)
         self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
-        draw.RoundedBoxEx(T.Corner(), 0, 0, w, h,
+        T.RBoxEx(T.Corner(), 0, 0, w, h,
             ColorAlpha(T.Colors.red, self.hover * 255), false, true, false, false)
         draw.SimpleText("✕", "GeminiTitle", w / 2, h / 2,
             T.Colors.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -238,6 +239,9 @@ function GeminiBots.OpenArsenal()
     frame.SearchText = ""
 
     GeminiBots.ArsenalFrame = frame
+    frame.OnRemove = function(self)
+        if GeminiBots.ArsenalFrame == self then GeminiBots.ArsenalFrame = nil end
+    end
     frame.GeminiLangFns = {}
 
     -- Подписи обновляются сменой языка из окна настроек
@@ -250,7 +254,6 @@ function GeminiBots.OpenArsenal()
         for _, fn in ipairs(self.GeminiLangFns or {}) do
             pcall(fn)
         end
-        if self.RefreshFilters then self:RefreshFilters() end
         if self.RefreshList then self:RefreshList() end
     end
 
@@ -289,7 +292,7 @@ function GeminiBots.OpenArsenal()
         en = "Search class or name..." }
     function search:Paint(w, h)
         self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
-        draw.RoundedBox(math.min(T.Corner(), math.floor(h / 2)), 0, 0, w, h,
+        T.RBox(0, 0, w, h, math.min(T.Corner(), math.floor(h / 2)),
             T.Mix(T.Colors.input, T.Colors.accentDk, (self.hover or 0) * 0.5))
         local txt = self.GeminiValue
         local col = T.Colors.text
@@ -454,10 +457,17 @@ function GeminiBots.OpenArsenal()
     -- темы без этой строки оставался старый цвет (применяем через ApplyLang)
     OnLang(function()
         if IsValid(countLabel) then countLabel:SetTextColor(T.Colors.muted) end
-        if IsValid(chkEnabled) then chkEnabled:SetTextColor(T.Colors.muted) end
-        if IsValid(chkMissing) then chkMissing:SetTextColor(T.Colors.muted) end
+        if IsValid(chkEnabled) then
+            chkEnabled:SetTextColor(T.Colors.muted)
+            chkEnabled:SizeToContents()
+        end
+        if IsValid(chkMissing) then
+            chkMissing:SetTextColor(T.Colors.muted)
+            chkMissing:SizeToContents()
+        end
     end)
 
+    local bulkButtons = {}
     local function BulkBtn(texts, tips, active)
         local b = vgui.Create("DButton", mid)
         b:Dock(RIGHT)
@@ -481,6 +491,7 @@ function GeminiBots.OpenArsenal()
             SendBulk(payload)
         end
         StyleBtn(b, 24)
+        bulkButtons[#bulkButtons + 1] = b
         return b
     end
 
@@ -567,6 +578,8 @@ function GeminiBots.OpenArsenal()
 
     function frame:RefreshList()
         if not IsValid(self.ListPanel) then return end
+        local bar = self.ListPanel:GetVBar()
+        local scrollY = IsValid(bar) and bar:GetScroll() or 0
         self:RefreshFilters()
         self.ListPanel:Clear()
 
@@ -594,7 +607,7 @@ function GeminiBots.OpenArsenal()
             -- Включенность показывает цветная галка, статус — цвет названия
             local row = vgui.Create("DPanel", self.ListPanel)
             row:Dock(TOP)
-            row:SetTall(26)
+            row:SetTall(T.SZ(26))
             row.Paint = function(_, w, h)
                 surface.SetDrawColor(T.Colors.border)
                 surface.DrawRect(0, h - 1, w, 1)
@@ -610,19 +623,19 @@ function GeminiBots.OpenArsenal()
             -- Цветная галка: акцентный квадрат с птичкой из линий
             local chk = vgui.Create("DCheckBox", row)
             chk:Dock(LEFT)
-            chk:DockMargin(6, 0, 0, 0)
-            chk:SetWide(22)
+            chk:DockMargin(T.SZ(6), 0, 0, 0)
+            chk:SetWide(T.SZ(22))
             chk:SetChecked(entry.active == true)
             function chk:Paint(w, h)
-                local d = 14
+                local d = T.SZ(14)
                 local x, y = (w - d) / 2, (h - d) / 2
                 if self:GetChecked() then
-                    T.RBox(x, y, d, d, 3, T.Colors.accent)
-                    surface.SetDrawColor(255, 255, 255, 255)
-                    surface.DrawLine(x + 3, y + 7, x + 6, y + 10)
-                    surface.DrawLine(x + 6, y + 10, x + 11, y + 4)
+                    T.RBox(x, y, d, d, T.SZ(3), T.Colors.accent)
+                    surface.SetDrawColor(T.ContrastColor(T.Colors.accent))
+                    surface.DrawLine(x + T.SZ(3), y + T.SZ(7), x + T.SZ(6), y + T.SZ(10))
+                    surface.DrawLine(x + T.SZ(6), y + T.SZ(10), x + T.SZ(11), y + T.SZ(4))
                 else
-                    T.RBox(x, y, d, d, 3, T.Colors.input)
+                    T.RBox(x, y, d, d, T.SZ(3), T.Colors.input)
                     surface.SetDrawColor(T.Colors.border.r, T.Colors.border.g, T.Colors.border.b, 255)
                     surface.DrawRect(x, y, d, 1)
                     surface.DrawRect(x, y + d - 1, d, 1)
@@ -672,7 +685,7 @@ function GeminiBots.OpenArsenal()
             if entry.available == false then
                 local btnDel = vgui.Create("DButton", row)
                 btnDel:Dock(RIGHT)
-                btnDel:SetWide(50)
+                btnDel:SetWide(T.SZ(50))
                 btnDel:SetText("X")
                 btnDel:SetTooltip(L{
                     ru = "Удалить из weapons.txt", uk = "Видалити з weapons.txt",
@@ -684,13 +697,13 @@ function GeminiBots.OpenArsenal()
                     net.WriteString(delClass)
                     net.SendToServer()
                 end
-                StyleBtn(btnDel, 22)
+                StyleBtn(btnDel, T.SZ(22))
             end
 
             local classL = vgui.Create("DPanel", row)
             classL:Dock(RIGHT)
-            classL:DockMargin(8, 0, 6, 0)
-            classL:SetWide(250)
+            classL:DockMargin(T.SZ(8), 0, T.SZ(6), 0)
+            classL:SetWide(T.SZ(250))
             classL.GeminiTxt = entry.class or ""
             classL.GeminiForW = nil
             classL.Paint = function(self, w, h)
@@ -704,8 +717,8 @@ function GeminiBots.OpenArsenal()
 
             local typeL = vgui.Create("DPanel", row)
             typeL:Dock(RIGHT)
-            typeL:DockMargin(6, 0, 0, 0)
-            typeL:SetWide(86)
+            typeL:DockMargin(T.SZ(6), 0, 0, 0)
+            typeL:SetWide(T.SZ(86))
             typeL.GeminiTxt = TypeLabel(entry.wtype or "other", lang)
             typeL.Paint = function(self, w, h)
                 draw.SimpleText(self.GeminiTxt, "GeminiSmall", 2, h / 2,
@@ -714,8 +727,8 @@ function GeminiBots.OpenArsenal()
 
             local packL = vgui.Create("DPanel", row)
             packL:Dock(LEFT)
-            packL:DockMargin(4, 0, 2, 0)
-            packL:SetWide(76)
+            packL:DockMargin(T.SZ(4), 0, T.SZ(2), 0)
+            packL:SetWide(T.SZ(76))
             packL.GeminiTxt = pack
             packL.Paint = function(self, w, h)
                 draw.SimpleText(self.GeminiTxt, "GeminiSmall", 2, h / 2,
@@ -725,7 +738,7 @@ function GeminiBots.OpenArsenal()
             -- Название последним (FILL): иначе съест ширину колонок
             local nameL = vgui.Create("DPanel", row)
             nameL:Dock(FILL)
-            nameL:DockMargin(4, 0, 4, 0)
+            nameL:DockMargin(T.SZ(4), 0, T.SZ(4), 0)
             nameL.GeminiTxt = name
             nameL.GeminiForW = nil
             nameL.Paint = function(self, w, h)
@@ -738,9 +751,51 @@ function GeminiBots.OpenArsenal()
             end
             T.Tooltip(nameL, entry.name or entry.class)
         end
+        self.ListPanel:InvalidateLayout(true)
+        if IsValid(bar) then
+            bar.GeminiTarget = nil
+            bar:SetScroll(scrollY)
+        end
     end
 
-    RequestArsenal(false)
+    -- Relayout the existing controls so search dialogs and owners stay valid.
+    function frame:Relayout()
+        local x, y = self:GetPos()
+        self:SetSize(math.min(ScrW() * 0.95, T.SZ(880)),
+            math.min(ScrH() * 0.9, T.SZ(620)))
+        self:SetPos(math.Clamp(x, 0, math.max(0, ScrW() - self:GetWide())),
+            math.Clamp(y, 0, math.max(0, ScrH() - self:GetTall())))
+        closeBtn:SetPos(self:GetWide() - closeBtn:GetWide(), 0)
+        top:SetTall(T.SZ(96))
+        top:DockMargin(T.SZ(4), 50, T.SZ(4), T.SZ(4))
+        row1:SetTall(T.SZ(44))
+        row2:SetTall(T.SZ(36))
+        row2:DockMargin(0, T.SZ(6), 0, 0)
+        search:SetWide(T.SZ(240))
+        packBox:SetWide(T.SZ(150))
+        packBox:DockMargin(T.SZ(8), 0, 0, 0)
+        typeBox:SetWide(T.SZ(150))
+        typeBox:DockMargin(T.SZ(8), 0, 0, 0)
+        btnRescan:SetWide(T.SZ(110))
+        btnRescan:SetTall(T.SZ(36))
+        btnRescan:DockMargin(T.SZ(8), 0, 0, 0)
+        chkEnabled:SizeToContents()
+        chkMissing:SizeToContents()
+        chkMissing:DockMargin(T.SZ(24), 0, 0, 0)
+        mid:SetTall(T.SZ(34))
+        mid:DockMargin(T.SZ(4), 0, T.SZ(4), T.SZ(6))
+        countLabel:SetWide(T.SZ(340))
+        for _, b in ipairs(bulkButtons) do
+            b:SetSize(T.SZ(130), T.SZ(24))
+            b:DockMargin(T.SZ(6), 0, 0, 0)
+        end
+        scroll:DockMargin(T.SZ(4), T.SZ(4), T.SZ(4), T.SZ(4))
+        self:InvalidateLayout(true)
+    end
+
+    frame:Relayout()
+    frame:RefreshList()
+    RequestArsenal(frame.ShowMissing)
     return frame
 end
 

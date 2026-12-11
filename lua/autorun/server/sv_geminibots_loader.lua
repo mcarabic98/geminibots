@@ -61,6 +61,7 @@ SafeIncludeShared("geminibots/sh_bot_names.lua")
 SafeIncludeShared("geminibots/sh_skill_presets.lua")
 
 -- Клиентский интерфейс (Q-меню настройки)
+AddCSLuaFile("geminibots/vendor/rndx.lua")
 SafeIncludeClient("geminibots/client/cl_qmenu.lua")
 SafeIncludeClient("geminibots/client/cl_theme.lua")
 SafeIncludeClient("geminibots/client/cl_icons.lua")
@@ -71,6 +72,13 @@ SafeIncludeClient("geminibots/client/cl_avatars.lua")
 SafeIncludeClient("geminibots/client/cl_settings.lua")
 SafeIncludeClient("geminibots/client/cl_navwarn.lua")
 AddCSLuaFile("autorun/client/cl_geminibots_loader.lua")
+
+local iconFiles = {
+    "settings", "crosshair", "bomb", "shield-check", "palette", "info", "user-round",
+}
+for _, name in ipairs(iconFiles) do
+    resource.AddFile("materials/geminibots/lucide/" .. name .. ".png")
+end
 
 -- 2. Ядро (Core)
 SafeIncludeServer("geminibots/server/core/sv_logger.lua")

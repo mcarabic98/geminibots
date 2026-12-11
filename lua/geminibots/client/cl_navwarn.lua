@@ -40,8 +40,8 @@ function GeminiBots.ShowNavWarn()
     function f:Paint(w, h)
         T.DrawBlur(self)
         local c = T.Corner()
-        draw.RoundedBox(c, 0, 0, w, h, T.Colors.bg)
-        draw.RoundedBoxEx(c, 0, 0, w, 44, T.Colors.header, true, true, false, false)
+        T.RBox(0, 0, w, h, c, T.Colors.bg)
+        T.RBoxEx(c, 0, 0, w, 44, T.Colors.header, true, true, false, false)
         draw.SimpleText(L{
             ru = "Нет навмеша", uk = "Немає навмешу", es = "Sin navmesh",
             pt = "Sem navmesh", en = "No navmesh" },
@@ -67,7 +67,6 @@ function GeminiBots.ShowNavWarn()
         pt = "Gerar caminhos", en = "Generate paths" })
     btnGen:DockMargin(T.SZ(14), T.SZ(2), T.SZ(14), T.SZ(10))
     btnGen.DoClick = function()
-        T.ClickSound()
         net.Start("GeminiBots_NavGenerate")
         net.SendToServer()
         f:Remove()
@@ -87,7 +86,7 @@ function GeminiBots.ShowNavWarn()
         self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
         local bgc = T.Colors.row
         if self.hover > 0.01 then bgc = T.Colors.input end
-        draw.RoundedBox(T.Corner(), 0, 0, w, h, bgc)
+        T.RBox(0, 0, w, h, T.Corner(), bgc)
         draw.SimpleText(self.btnLabel, "GeminiText", w / 2, h / 2,
             T.Colors.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end

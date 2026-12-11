@@ -1,0 +1,80 @@
+GeminiBots third-party provenance
+Recorded: 2026-12-11
+
+RNDX
+====
+Author: Srlion (https://github.com/Srlion)
+Original upstream: https://github.com/Srlion/RNDX
+Original install link: https://github.com/Srlion/RNDX/releases/latest
+The original repository, release API, and release download returned HTTP 404
+when retrieved on the recorded date. No claim of downloading the original
+latest release is made.
+
+The compiled Lua was recovered unchanged from a pinned public vendored copy:
+https://github.com/darkfated/mantle/blob/1d1a979eeaa68c8e99490933c32a536f51650d65/lua/mantle/modules/rndx.lua
+Download:
+https://raw.githubusercontent.com/darkfated/mantle/1d1a979eeaa68c8e99490933c32a536f51650d65/lua/mantle/modules/rndx.lua
+Destination: lua/geminibots/vendor/rndx.lua
+SHA-256: 10716175a0b470c57076e58882fa11f1eb9f4eaac3b49cb61ee62701e2c35371
+Embedded shader version: 1785449244
+
+The Lua implementation matches the user-provided RNDX-master/src/rndx.lua
+byte-for-byte after normalizing CRLF and replacing only SHADERS_VERSION and
+SHADERS_GMA with fixed comparison tokens. The same template is available in
+the public source mirror at this Git tree revision:
+https://github.com/wrefgtzweve/RNDX/tree/c831c2fb83f6920f366eba6bfbbbc8d2fb3a1b1e
+
+The Lua was inspected as text and was not run standalone. Its base64 GMA was
+decoded and parsed as data, without mounting or executing it. Archive GMAD v3,
+8085 bytes, SHA-256:
+f59311ef92f182bed7238d4ed535910fb252b89a6fd707688d412a604f30e8d0
+It contains exactly these six compiled shaders and no Lua or autorun files:
+shaders/fxc/1785449244_rndx_rounded_blur_ps30.vcs
+shaders/fxc/1785449244_rndx_rounded_ps30.vcs
+shaders/fxc/1785449244_rndx_shadows_blur_ps30.vcs
+shaders/fxc/1785449244_rndx_shadows_ps30.vcs
+shaders/fxc/1785449244_rndx_vertex_gamma_vs30.vcs
+shaders/fxc/1785449244_rndx_vertex_vs30.vcs
+
+License: MIT, full notice embedded in the Lua and copied to RNDX-LICENSE.txt.
+Shader MIT notice for Inigo Quilez is in RNDX-SHADERS-LICENSE.txt.
+Upstream credits also name ficool2 (sdk_screenspace_shaders), Rubat,
+Svetov/Jaffies, and the following references:
+https://github.com/ficool2/sdk_screenspace_shaders
+https://github.com/Jaffies
+https://www.shadertoy.com/view/fsdyzB
+https://www.shadertoy.com/view/Xd33Rf
+https://madebyevan.com/shaders/fast-rounded-rectangle-shadows/
+
+Lucide PNG icons
+================
+Original project: https://github.com/lucide-icons/lucide
+Source pack: user-supplied Lucide Icons for Garry's Mod, Workshop 3597837764
+https://steamcommunity.com/sharedfiles/filedetails/?id=3597837764
+Local source:
+C:/Users/User/AppData/Local/Temp/gmpublisher/lucide_icons_for_garry_s_mod_3597837764/materials/lucide
+Destination: materials/geminibots/lucide
+Only the following seven PNGs are copied, unchanged, all 256x256 RGBA:
+settings.png   (cog/settings)
+crosshair.png  (gun/arsenal)
+bomb.png       (bomb)
+shield-check.png (shield)
+palette.png    (palette)
+info.png       (info)
+user-round.png (logo; circular head and rounded shoulders)
+The source pack supplies no separate license. Its exact Lucide version and
+PNG conversion author/version are unknown; no conversion attribution is
+invented. The complete actual upstream license was fetched read-only from:
+https://raw.githubusercontent.com/lucide-icons/lucide/main/LICENSE
+and is preserved unchanged as LUCIDE-LICENSE.txt, including both the Lucide
+ISC notice and the Feather-derived icon MIT notice. The selected crosshair
+and info icons are explicitly listed in that Feather attribution.
+
+PNG SHA-256:
+settings.png 92525022305a32aa2298500f3e2254dd9d35268ea09a3cfba82d6216eec93005
+crosshair.png cc916dd09fd9687f689ebea7a13f383b3345e660362e775f78eb18a105783ed1
+bomb.png 026109c19fad317dfa5cadf9aa1b3c04b77e0f8163a52be2a56fcee17fbb2470
+shield-check.png 313326d3283adab6151e2dcdcf7ac2c7b99836aa8fb921b72cc9a950c107cf9c
+palette.png 066bece4a16599576031258a27a197438794e8cd891509fd324c72a7c6e9bce9
+info.png a14254fc29b5feb95ed428b0d1d75f1d95a31b60e05cfbcf935d9c940a7001bc
+user-round.png 85a9b6a1b7967418341415214e8c0f04443646dc99bc2d346a789398b0878ab2

@@ -77,7 +77,6 @@ local function ShimForm(form)
         end
         RefreshLabel()
         b.DoClick = function()
-            T.ClickSound()
             T.AskText(label, b.GeminiValue, false, nil, function(v)
                 b.GeminiValue = v or ""
                 RefreshLabel()
@@ -103,8 +102,11 @@ local function FitForm(form)
 end
 
 local function BuildTab(frame, id)
+    if not IsValid(frame) then return end
     local data = frame.GeminiForms and frame.GeminiForms[id]
     if not data then return end
+    local bar = IsValid(data.scroll) and data.scroll:GetVBar()
+    local scrollY = IsValid(bar) and bar:GetScroll() or 0
     if id == "menu" then
         -- Вкладка меню строится через свою функцию ниже по файлу
         GeminiBots.BuildMenuTabInner(frame, data.form)
@@ -115,6 +117,11 @@ local function BuildTab(frame, id)
         GeminiBots.BuildSettingsMenu(data.form, id, { noSharedHeader = true })
     end
     FitForm(data.form)
+    if IsValid(bar) then
+        data.scroll:InvalidateLayout(true)
+        bar.GeminiTarget = nil
+        bar:SetScroll(scrollY)
+    end
     -- Подсветка активного пункта сайдбара
     for tid, nav in pairs(frame.GeminiNav or {}) do
         if IsValid(nav) then nav.activeTab = (tid == id) end
@@ -165,7 +172,6 @@ function GeminiBots.BuildAboutTabInner(frame, form)
 
     local btnGH = T.AccentButton(form, "GitHub: mcarabic98/geminibots")
     btnGH.DoClick = function()
-        T.ClickSound()
         gui.OpenURL("https://github.com/mcarabic98/geminibots")
     end
     T.Tooltip(btnGH, "https://github.com/mcarabic98/geminibots")
@@ -210,9 +216,10 @@ function GeminiBots.BuildMenuTabInner(frame, form)
             self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
             local c = T.Corner()
             local base = active and T.Colors.accent or T.Colors.row
-            T.RBox(0, 0, w, h, c, T.Mix(base, T.Colors.accent, (self.hover or 0) * 0.25))
+            local bg = T.Mix(base, T.Colors.accent, (self.hover or 0) * 0.25)
+            T.RBox(0, 0, w, h, c, bg)
             draw.SimpleText(self.btnLabel, "GeminiText", w / 2, h / 2,
-                T.Colors.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                T.ContrastColor(bg), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         end
         b.DoClick = function()
             T.ClickSound()
@@ -294,7 +301,6 @@ function GeminiBots.BuildMenuTabInner(frame, form)
     btnCustom:Dock(FILL)
     btnCustom:DockMargin(4, 4, 0, 4)
     btnCustom.DoClick = function()
-        T.ClickSound()
         -- Один миксер: повторный клик фокусит открытый
         if IsValid(GeminiBots.MixerFrame) then
             GeminiBots.MixerFrame:MoveToFront()
@@ -309,7 +315,9 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         mf:SetTitle("")
         mf:ShowCloseButton(false)
         mf:MakePopup()
-        mf.OnRemove = function() GeminiBots.MixerFrame = nil end
+        mf.OnRemove = function()
+            if GeminiBots.MixerFrame == mf then GeminiBots.MixerFrame = nil end
+        end
         T.MakeDraggable(mf, 44)
         -- Появление fade'ом как у остальных окон
         local fadeCvM = GetConVar("geminibots_menu_fade")
@@ -330,8 +338,8 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         function mf:Paint(w, h)
             T.DrawBlur(self)
             local c = T.Corner()
-            draw.RoundedBox(c, 0, 0, w, h, T.Colors.bg)
-            draw.RoundedBoxEx(c, 0, 0, w, 44, T.Colors.header, true, true, false, false)
+            T.RBox(0, 0, w, h, c, T.Colors.bg)
+            T.RBoxEx(c, 0, 0, w, 44, T.Colors.header, true, true, false, false)
             T.DrawSpaced(L{
                 ru = "Свой акцентный цвет", uk = "Свій акцентний колір",
                 es = "Color de acento personalizado", pt = "Cor de destaque personalizada",
@@ -345,7 +353,7 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         xBtn.hover = 0
         function xBtn:Paint(w, h)
             self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
-            draw.RoundedBoxEx(T.Corner(), 0, 0, w, h,
+            T.RBoxEx(T.Corner(), 0, 0, w, h,
                 ColorAlpha(T.Colors.red, self.hover * 255), false, true, false, false)
             draw.SimpleText("✕", "GeminiTitle", w / 2, h / 2,
                 T.Colors.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -366,7 +374,7 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         local mixer = vgui.Create("DColorMixer", mf)
         mixer:Dock(FILL)
         mixer:DockMargin(10, 54, 10, 6)
-        mixer:SetColor(Color(227, 155, 45))
+        mixer:SetColor(Color(T.Colors.accent.r, T.Colors.accent.g, T.Colors.accent.b, T.Colors.accent.a))
         okb.DoClick = function()
             local c = mixer:GetColor()
             local hex = string.format("%02X%02X%02X", c.r, c.g, c.b)
@@ -383,14 +391,12 @@ function GeminiBots.BuildMenuTabInner(frame, form)
     -- Выбор шрифта кнопкой-переключателем
     local btnFont = T.AccentButton(form, "")
     btnFont.DoClick = function()
-        T.ClickSound()
         local cur = T.FontFace()
         local idx = 1
         for i, f in ipairs(T.FontFaces) do
             if f == cur then idx = i break end
         end
         T.WriteConVar("geminibots_menu_font", T.FontFaces[(idx % #T.FontFaces) + 1])
-        T.BuildFonts()
     end
     btnFont.Think = function(self)
         self.btnLabel = L{
@@ -427,7 +433,6 @@ function GeminiBots.BuildMenuTabInner(frame, form)
     -- Режим частиц кнопкой-переключателем: выкл/созвездие/снег/дождь
     local btnParticles = T.AccentButton(form, "")
     btnParticles.DoClick = function()
-        T.ClickSound()
         local cur = T.ParticleMode()
         local idx = 1
         for i, m in ipairs(T.ParticleModes) do
@@ -454,7 +459,6 @@ function GeminiBots.BuildMenuTabInner(frame, form)
             ru = "Сбросить оформление", uk = "Скинути оформлення",
             es = "Restablecer apariencia", pt = "Redefinir aparência",
             en = "Reset appearance" }, fn = function()
-            T.ClickSound()
             T.WriteConVar("geminibots_menu_theme", "dark")
             T.WriteConVar("geminibots_menu_accent", "E39B2D")
             T.WriteConVar("geminibots_menu_corner", "8")
@@ -472,7 +476,6 @@ function GeminiBots.BuildMenuTabInner(frame, form)
             ru = "Сбросить позицию окон", uk = "Скинути позицію вікон",
             es = "Restablecer posición de ventanas", pt = "Redefinir posição das janelas",
             en = "Reset window positions" }, fn = function()
-            T.ClickSound()
             file.Delete("geminibots/ui_pos.json")
             BuildTab(frame, "menu")
         end },
@@ -553,6 +556,9 @@ function GeminiBots.OpenSettings()
     gui.EnableScreenClicker(true)
     frame:MoveToFront()
     GeminiBots.SettingsFrame = frame
+    frame.OnRemove = function(self)
+        if GeminiBots.SettingsFrame == self then GeminiBots.SettingsFrame = nil end
+    end
     frame.GeminiOpenedAt = CurTime()
     -- Частицы фона: точки в относительных координатах (живут при ресайзе).
     -- Набор зависит от режима, при смене режима пересоздаем
@@ -638,8 +644,8 @@ function GeminiBots.OpenSettings()
     function frame:Paint(w, h)
         T.DrawBlur(self)
         local c = T.Corner()
-        draw.RoundedBox(c, 0, 0, w, h, T.Colors.bg)
-        draw.RoundedBoxEx(c, 0, 0, w, 46, T.Colors.header, true, true, false, false)
+        T.RBox(0, 0, w, h, c, T.Colors.bg)
+        T.RBoxEx(c, 0, 0, w, 46, T.Colors.header, true, true, false, false)
         -- Частицы за контентом (дети рисуются позже, поверх).
         -- Ниже шапки: на заголовок не лезем
         local pmode = frame.GeminiPMode
@@ -716,7 +722,7 @@ function GeminiBots.OpenSettings()
     closeBtn.hover = 0
     function closeBtn:Paint(w, h)
         self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
-        draw.RoundedBoxEx(T.Corner(), 0, 0, w, h,
+        T.RBoxEx(T.Corner(), 0, 0, w, h,
             ColorAlpha(T.Colors.red, self.hover * 255), false, true, false, false)
         draw.SimpleText("✕", "GeminiTitle", w / 2, h / 2,
             T.Colors.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -735,7 +741,7 @@ function GeminiBots.OpenSettings()
     function langBtn:Paint(w, h)
         self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
         if self.hover > 0.01 then
-            draw.RoundedBox(0, 0, 0, w, h, ColorAlpha(T.Colors.accent, self.hover * 80))
+            T.RBox(0, 0, w, h, 0, ColorAlpha(T.Colors.accent, self.hover * 80))
         end
         -- Режим: авто (язык GMod) либо ручной RU/UK/ES/PT/EN
         local mode = GeminiBots.MenuLangMode and GeminiBots.MenuLangMode() or "auto"
@@ -761,7 +767,7 @@ function GeminiBots.OpenSettings()
     nav:SetWide(T.SZ(180))
     nav:DockMargin(8, 54, 0, 8)
     nav.Paint = function(_, w, h)
-        draw.RoundedBox(T.Corner(), 0, 0, w, h, T.Colors.header)
+        T.RBox(0, 0, w, h, T.Corner(), T.Colors.header)
     end
     frame.GeminiNav = {}
 
@@ -804,33 +810,50 @@ function GeminiBots.OpenSettings()
         nb.GeminiLabels = t
         nb.navLabel = t[GeminiBots.GetMenuLang()] or t.en
         local tabId = t.id
-        -- Иконка слева (своя векторная, красится в цвет текста)
+        -- Иконка Lucide слева, красится в цвет текста вкладки.
         local nim = T.IconPanel(nb, t.icon or "cog")
-        nim:SetPos(10, math.floor((nb:GetTall() - 20) / 2))
-        nb.PerformLayout = function(self)
-            nim:SetPos(10, math.floor((self:GetTall() - 20) / 2))
+        local function LayoutIcon(self)
+            local size = T.SZ(20)
+            nim:SetSize(size, size)
+            nim:SetPos(T.SZ(10), math.floor((self:GetTall() - size) / 2))
         end
+        nb.PerformLayout = LayoutIcon
+        LayoutIcon(nb)
         function nb:Paint(w, h)
             self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
-            local c = T.Corner()
-            -- Ховер меняет сам цвет кнопки, без оверлея
+            local bg
             if self.activeTab then
-                T.RBox(0, 0, w, h, c,
-                    T.Mix(T.Colors.accent, Color(255, 255, 255), (self.hover or 0) * 0.2))
+                bg = T.Mix(T.Colors.accent, Color(255, 255, 255), self.hover * 0.2)
             else
-                T.RBox(0, 0, w, h, c,
-                    T.Mix(T.Colors.row, T.Colors.accent, (self.hover or 0) * 0.35))
+                bg = T.Mix(T.Colors.row, T.Colors.accent, self.hover * 0.35)
             end
-            -- Активная вкладка и так залита акцентом, боковой тик лишний.
-            -- Текст влево от иконки, тем же шрифтом, что и подписи строк
-            T.DrawSpaced(self.navLabel, "GeminiText", 38, h / 2,
-                T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1)
+            T.RBox(0, 0, w, h, T.Corner(), bg)
+            self.GeminiForeground = T.ContrastColor(bg)
+            T.DrawSpaced(self.navLabel, "GeminiText", T.SZ(38), h / 2,
+                self.GeminiForeground, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1)
         end
         nb.DoClick = function()
             T.ClickSound()
             SwitchTab(frame, tabId, true)
         end
         frame.GeminiNav[t.id] = nb
+    end
+
+    -- Keep the shell alive: dialogs and other windows may hold this frame.
+    function frame:Relayout()
+        local x, y = self:GetPos()
+        self:SetSize(math.min(ScrW() * 0.95, T.SZ(960)),
+            math.min(ScrH() * 0.9, T.SZ(680)))
+        self:SetPos(math.Clamp(x, 0, math.max(0, ScrW() - self:GetWide())),
+            math.Clamp(y, 0, math.max(0, ScrH() - self:GetTall())))
+        closeBtn:SetPos(self:GetWide() - closeBtn:GetWide(), 0)
+        langBtn:SetPos(self:GetWide() - 94, 0)
+        nav:SetWide(T.SZ(180))
+        for _, nb in pairs(self.GeminiNav) do
+            nb:SetTall(T.SZ(40))
+            nb:InvalidateLayout(true)
+        end
+        self:InvalidateLayout(true)
     end
 
     -- Открываемся на запомненной вкладке (по умолчанию Основные)
@@ -848,6 +871,7 @@ end
 function GeminiBots.CloseSettings()
     -- Диалог ввода закрываем первым (сам вернет курсор, мы заберем обратно)
     if IsValid(GeminiBots.AskFrame) then GeminiBots.AskFrame:Remove() end
+    if IsValid(GeminiBots.MixerFrame) then GeminiBots.MixerFrame:Remove() end
     -- Курсор возвращаем игре (включали при открытии)
     gui.EnableScreenClicker(false)
     local fr = GeminiBots.SettingsFrame
@@ -868,6 +892,7 @@ function GeminiBots.CloseSettings()
     end
     if not IsValid(fr) then return end
     GeminiBots.Theme.SaveWinPos("settings", fr)
+    GeminiBots.SettingsFrame = nil
     local cv = GetConVar("geminibots_menu_fade")
     if cv and not cv:GetBool() then
         fr:Remove()
@@ -878,27 +903,11 @@ function GeminiBots.CloseSettings()
     end)
 end
 
--- Пересбор открытых окон (смена темы/языка): текущая вкладка + Арсенал.
--- Для арсенала берем ApplyLang: он обновляет и подписи с цветами статичных
--- меток, а не только список строк
-function GeminiBots.RefreshOpenWindows()
-    local fr = GeminiBots.SettingsFrame
-    if IsValid(fr) and fr.GeminiCurrent then
-        BuildTab(fr, fr.GeminiCurrent)
-    end
-    local ar = GeminiBots.ArsenalFrame
-    if IsValid(ar) then
-        if ar.ApplyLang then ar:ApplyLang() else ar:RefreshList() end
-    end
-end
-
--- Смена языка меню: пересобираем открытые окна ПОСЛЕ применения конвара.
--- Раньше пересборка была только в кнопке языка, поэтому при смене языка
--- из консоли или Q-меню (а также при отложенном применении RunConsoleCommand)
--- окно оставалось на старом языке: заголовок уже новый, контент — старый
-cvars.AddChangeCallback("geminibots_menu_lang", function()
+-- Scale/font refreshes relayout existing shells, preserving ownership and focus.
+function GeminiBots.RefreshOpenWindows(relayout)
     local fr = GeminiBots.SettingsFrame
     if IsValid(fr) then
+        if relayout and fr.Relayout then fr:Relayout() end
         local lang = GeminiBots.GetMenuLang()
         for _, nb in pairs(fr.GeminiNav or {}) do
             if IsValid(nb) then
@@ -909,9 +918,18 @@ cvars.AddChangeCallback("geminibots_menu_lang", function()
         if fr.GeminiCurrent then BuildTab(fr, fr.GeminiCurrent) end
     end
     local ar = GeminiBots.ArsenalFrame
-    if IsValid(ar) and ar.ApplyLang then
-        ar:ApplyLang()
+    if IsValid(ar) then
+        if relayout and ar.Relayout then ar:Relayout() end
+        if ar.ApplyLang then ar:ApplyLang() else ar:RefreshList() end
     end
+end
+
+-- Смена языка меню: пересобираем открытые окна ПОСЛЕ применения конвара.
+-- Раньше пересборка была только в кнопке языка, поэтому при смене языка
+-- из консоли или Q-меню (а также при отложенном применении RunConsoleCommand)
+-- окно оставалось на старом языке: заголовок уже новый, контент — старый
+cvars.AddChangeCallback("geminibots_menu_lang", function()
+    GeminiBots.RefreshOpenWindows()
 end, "GeminiBots_LangChanged")
 
 concommand.Add("geminibots_menu", function()
