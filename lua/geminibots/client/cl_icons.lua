@@ -1,6 +1,6 @@
 --[[
     GeminiBots - Lucide Icons & Logo (Client)
-    Selected PNGs are cached once and tinted when drawn.
+    Selected PNGs are cached with mipmaps and tinted when drawn.
     See thirdparty/LUCIDE-LICENSE.txt and thirdparty/PROVENANCE.txt.
 ]]
 
@@ -9,13 +9,14 @@ GeminiBots.Theme = GeminiBots.Theme or {}
 local T = GeminiBots.Theme
 
 T.IconMaterials = {
-    cog = Material("geminibots/lucide/settings.png", "smooth"),
-    gun = Material("geminibots/lucide/crosshair.png", "smooth"),
-    bomb = Material("geminibots/lucide/bomb.png", "smooth"),
-    shield = Material("geminibots/lucide/shield-check.png", "smooth"),
-    palette = Material("geminibots/lucide/palette.png", "smooth"),
-    info = Material("geminibots/lucide/info.png", "smooth"),
-    logo = Material("geminibots/lucide/user-round.png", "smooth"),
+    -- Mipmaps average the 256px source when reduced to small menu sizes.
+    cog = Material("geminibots/lucide/settings.png", "smooth mips"),
+    gun = Material("geminibots/lucide/crosshair.png", "smooth mips"),
+    bomb = Material("geminibots/lucide/bomb.png", "smooth mips"),
+    shield = Material("geminibots/lucide/shield-check.png", "smooth mips"),
+    palette = Material("geminibots/lucide/palette.png", "smooth mips"),
+    info = Material("geminibots/lucide/info.png", "smooth mips"),
+    logo = Material("geminibots/lucide/user-round.png", "smooth mips"),
 }
 local materials = T.IconMaterials
 
@@ -23,9 +24,14 @@ local materials = T.IconMaterials
 function T.DrawIcon(name, x, y, s, col, detail)
     local mat = materials[name or "cog"]
     if not mat then return end
+    -- Keep icon filtering consistent with low client texture settings, too.
+    render.PushFilterMin(TEXFILTER.LINEAR)
+    render.PushFilterMag(TEXFILTER.LINEAR)
     surface.SetMaterial(mat)
     surface.SetDrawColor(col or color_white)
     surface.DrawTexturedRect(x, y, s, s)
+    render.PopFilterMag()
+    render.PopFilterMin()
 end
 
 function T.IconPanel(parent, name)
