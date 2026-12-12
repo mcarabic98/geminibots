@@ -69,6 +69,12 @@ function GeminiBots.BuildLVSPolicyControls(panel)
     end
     panel:CheckBox(L("Союзники по команде LVS", "Allies by LVS team", "Союзники за командою LVS", "Aliados por equipo LVS", "Aliados por equipe LVS"), "geminibots_lvs_team_allies")
     panel:CheckBox(L("Садиться к дружественному экипажу", "Join friendly crews", "Приєднуватися до дружнього екіпажу", "Unirse a tripulaciones aliadas", "Entrar em tripulações aliadas"), "geminibots_lvs_join_players")
+    panel:Help(L(
+        "Приказы в чате: !боты в транспорт / поменяться местами / за мной / охраняй точку. Для посадки наведи прицел на LVS или сядь в него; для охраны укажи точку прицелом. Обмен — с одним союзником в той же машине. Отмена: !боты отмена.",
+        "Chat orders: !bots get in / swap seats / follow me / guard this point. Aim at an LVS vehicle or sit in it to board; aim at the point to guard. Swap exchanges seats with one ally in your vehicle. Cancel: !bots dismiss.",
+        "Накази в чаті: !боти у транспорт / помінятися місцями / за мною / охороняй точку. Для посадки наведи приціл на LVS або сядь у нього; для охорони вкажи точку прицілом. Обмін — з одним союзником у тому ж транспорті. Скасування: !bots dismiss.",
+        "Órdenes de chat: !bots al vehículo / cambiar de asiento / sígueme / defiende este punto. Apunta a un LVS o súbete para embarcar; apunta al punto que defender. El cambio intercambia asientos con un aliado de tu vehículo. Cancelar: !bots dismiss.",
+        "Ordens no chat: !bots embarcar / trocar de lugar / me siga / defenda este ponto. Mire em um LVS ou entre nele para embarcar; mire no ponto a defender. A troca é com um aliado no mesmo veículo. Cancelar: !bots dismiss."))
     panel:CheckBox(L("Характеры в транспорте", "Vehicle personalities", "Характери в транспорті", "Personalidades en vehículos", "Personalidades nos veículos"), "geminibots_lvs_personalities")
     panel:NumSlider(L("Шанс редкого характера", "Rare personality chance", "Шанс рідкісного характеру", "Probabilidad de personalidad rara", "Chance de personalidade rara"), "geminibots_lvs_rare_chance", 0, 1, 2)
     local bots = panel:Button(L("Команды и характеры отдельных ботов", "Individual bot teams and personalities", "Команди й характери окремих ботів", "Equipos y personalidades de cada bot", "Equipes e personalidades por bot"))

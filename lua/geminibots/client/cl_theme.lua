@@ -484,6 +484,12 @@ hook.Add("Think", "GeminiBots_TipThink", function()
     if not found then return end
     if CurTime() - TipSince < 0.5 then return end
     local txt = found.GeminiTipText or ""
+    if found.GeminiLocked then
+        txt = GeminiBots.LangStr{ru="Доступно только администратору.", uk="Доступно лише адміністратору.",
+            es="Solo disponible para administradores.", pt="Disponível apenas para administradores.",
+            en="Available to administrators only."} .. " " .. txt
+    end
+    if string.Trim(txt) == "" then return end
     local fresh = (not tip:IsVisible()) or (tip.GeminiText ~= txt)
     if tip.GeminiText ~= txt then
         RefreshTipText(tip, txt)
@@ -856,20 +862,99 @@ end
 function T.SectionHeader(parent, text)
     text = string.gsub(string.gsub(text, "^[%s=%-]+", ""), "[%s=%-]+$", "")
     local l = T.SpacedLabel(parent, T.SZ(22))
-    l:DockMargin(0, 10, 0, 4)
+    l:DockMargin(0, T.SZ(#parent:GetChildren() == 1 and 4 or 18), 0, T.SZ(4))
     l.GeminiText = text
     l.GeminiFont = "GeminiHeader"
     l.GeminiAX = TEXT_ALIGN_LEFT
-    l.GeminiX = 10
+    l.GeminiX = 0
     l.GeminiColor = T.Colors.text
     return l
+end
+
+-- Availability is visual guidance; the server still enforces permissions.
+local dependencies = {
+    geminibots_menu_particles_accent = "geminibots_menu_particles",
+    geminibots_appearance_model = "geminibots_appearance_enabled",
+    geminibots_appearance_skin = "geminibots_appearance_enabled",
+    geminibots_appearance_bodygroups = "geminibots_appearance_enabled",
+    geminibots_appearance_color = "geminibots_appearance_enabled",
+    geminibots_appearance_respawn = "geminibots_appearance_enabled",
+    geminibots_loadout_strip = "geminibots_loadout_enabled",
+    geminibots_chat_smart_context = "geminibots_chat_enabled",
+    geminibots_drones_steal = "geminibots_drones_enabled",
+    geminibots_drones_attack_busy = "geminibots_drones_enabled",
+    geminibots_drones_role_types = "geminibots_drones_enabled",
+    geminibots_drones_maintain = "geminibots_drones_enabled",
+    geminibots_lvs_attack = "geminibots_lvs_enabled",
+    geminibots_lvs_repair = "geminibots_lvs_enabled",
+    geminibots_bhop_chance = "geminibots_bhop_enabled",
+    geminibots_swcs_fire_radius = "geminibots_swcs_fire_avoid",
+}
+for _, name in ipairs({"min", "max", "ammo", "smart"}) do
+    dependencies["geminibots_loadout_" .. name] = "geminibots_loadout_enabled"
+end
+for _, name in ipairs({"kill_chance", "death_chance", "comeback_chance", "taunt_chance"}) do
+    dependencies["geminibots_chat_" .. name] = "geminibots_chat_enabled"
+end
+for _, name in ipairs({"max", "chance", "steal_chance"}) do
+    dependencies["geminibots_drones_" .. name] = "geminibots_drones_enabled"
+end
+for _, name in ipairs({"radius", "max", "speed", "team_allies", "join_players", "personalities", "rare_chance"}) do
+    dependencies["geminibots_lvs_" .. name] = "geminibots_lvs_enabled"
+end
+dependencies.geminibots_drones_steal_chance = "geminibots_drones_steal"
+dependencies.geminibots_lvs_rare_chance = "geminibots_lvs_personalities"
+function T.BindAvailability(panel, convarName)
+    panel.GeminiAvailabilityConVar = convarName
+    T.Tooltip(panel, panel.GeminiTipText or " ")
+    local oldThink = panel.Think
+    panel.Think = function(self)
+        local adminOnly = false
+        local parent = self
+        while IsValid(parent) do
+            adminOnly = adminOnly or parent.GeminiAdminOnly == true
+                or (not convarName and parent.GeminiServerControls == true)
+            parent = parent:GetParent()
+        end
+        local cv = convarName and GetConVar(convarName)
+        adminOnly = adminOnly or (cv and cv:IsFlagSet(FCVAR_REPLICATED))
+        local ply = LocalPlayer()
+        self.GeminiLocked = adminOnly and not game.SinglePlayer()
+            and not (IsValid(ply) and (ply:IsAdmin() or ply:IsSuperAdmin()))
+        local dependency = dependencies[convarName]
+        local available = not self.GeminiLocked
+        while dependency do
+            local master = GetConVar(dependency)
+            if master and ((dependency == "geminibots_menu_particles" and master:GetString() == "off")
+                or (dependency ~= "geminibots_menu_particles" and not master:GetBool())) then
+                available = false
+            end
+            dependency = dependencies[dependency]
+        end
+        self:SetEnabled(available)
+        self:SetAlpha(available and 255 or 102)
+        if oldThink then oldThink(self) end
+    end
+    panel.GeminiAvailabilityThink = panel.Think
+    if not panel.GeminiAvailabilityBound then panel.GeminiAvailabilityPaint = panel.PaintOver end
+    panel.GeminiAvailabilityBound = true
+    local oldPaint = panel.GeminiAvailabilityPaint
+    panel.PaintOver = function(self, w, h)
+        if oldPaint then oldPaint(self, w, h) end
+        if self.GeminiLocked then
+            -- Draw the lock without relying on an emoji glyph in the selected font.
+            surface.SetDrawColor(T.Colors.text)
+            surface.DrawOutlinedRect(w - 14, 5, 8, 7)
+            surface.DrawRect(w - 16, 10, 12, 8)
+        end
+    end
 end
 
 -- Приглушенная подпись
 function T.MutedLabel(parent, text)
     local l = vgui.Create("DLabel", parent)
     l:Dock(TOP)
-    l:DockMargin(4, 2, 4, 2)
+    l:DockMargin(0, 2, 0, 2)
     l:SetText(text)
     l:SetFont("GeminiSmall")
     l:SetTextColor(T.Colors.muted)
@@ -939,11 +1024,12 @@ function T.ToggleRow(parent, label, convarName)
         local kd = kh - 4
         local nx = kx + 2 + (kw - kd - 4) * (self.knob or 0)
         T.RBox(nx, ky + 2, kd, kd, kd / 2, Color(255, 255, 255))
-        T.DrawSpaced(label, "GeminiText", 10, h / 2,
+        T.DrawSpaced(label, "GeminiText", 0, h / 2,
             T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1)
     end
 
     row.DoClick = function(self)
+        if not self:IsEnabled() then return end
         T.ClickSound()
         local nv = not self.state
         if self.convar then
@@ -961,6 +1047,7 @@ function T.ToggleRow(parent, label, convarName)
         if tip ~= "" then T.Tooltip(row, tip) end
     end
 
+    T.BindAvailability(row, convarName)
     return row
 end
 
@@ -1003,14 +1090,15 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
     name:SetText(label)
     name:SetFont("GeminiText")
     name:SetTextColor(T.Colors.text)
+    name:SetMouseInputEnabled(false)
     name:Dock(LEFT)
-    name:DockMargin(8, 0, 0, 0)
+    name:DockMargin(0, 0, 0, 0)
     name:SetWide(10)
     name:SizeToContentsX()
 
     local bar = vgui.Create("DPanel", row)
     bar:Dock(FILL)
-    bar:DockMargin(8, 0, 8, 6)
+    bar:DockMargin(0, 0, 0, 6)
     bar.Paint = function() end
     bar.frac = 0
     bar.drag = false
@@ -1022,13 +1110,16 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
         return cv:GetFloat()
     end
 
-    local function ApplyFrac(f)
+    local pending
+    local function ApplyFrac(f, commit)
         f = math.Clamp(f or 0, 0, 1)
         local v = min + f * (max - min)
         local mult = 10 ^ decimals
         v = math.Round(v * mult) / mult
         -- Как тоглы: серверные через сервер, клиентские напрямую
-        if decimals == 0 then
+        if convarName == "geminibots_menu_scale" and bar.drag and not commit then
+            pending = v
+        elseif decimals == 0 then
             T.WriteConVar(convarName, tostring(math.Round(v)))
         else
             T.WriteConVar(convarName, tostring(v))
@@ -1038,6 +1129,16 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
     end
 
     bar.OnMousePressed = function(self, code)
+        if not row:IsEnabled() then return end
+        if code == MOUSE_RIGHT then
+            pending = nil
+            self.drag = false
+            self:MouseCapture(false)
+            local cv = GetConVar(convarName)
+            local default = cv and tonumber(cv:GetDefault())
+            if default then ApplyFrac((default - min) / math.max(1e-9, max - min), true) end
+            return
+        end
         if code ~= MOUSE_LEFT then return end
         self.drag = true
         self:MouseCapture(true)
@@ -1047,7 +1148,19 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
     bar.OnMouseReleased = function(self)
         self.drag = false
         self:MouseCapture(false)
+        if pending then
+            local value = pending
+            pending = nil
+            ApplyFrac((value - min) / math.max(1e-9, max - min), true)
+        end
     end
+    bar.OnMouseDoublePressed = function(self) self:OnMousePressed(MOUSE_RIGHT) end
+    bar.OnMouseWheeled = function(_, delta)
+        if not row:IsEnabled() then return false end
+        ApplyFrac((ConVarValue() + delta * 10 ^ -decimals - min) / math.max(1e-9, max - min), true)
+        return true
+    end
+    row.OnMouseWheeled = bar.OnMouseWheeled
     bar.OnCursorMoved = function(self)
         if not self.drag then return end
         local x = self:CursorPos()
@@ -1068,7 +1181,7 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
         local cy = h / 2
         -- Плавная заливка: отображаемое догоняет целевое
         self.dfrac = Lerp(FrameTime() * 14, self.dfrac or self.frac or 0, self.frac or 0)
-        T.RBox(0, cy - 2, w, 4, 2, T.Colors.input)
+        T.RBox(0, cy - 2, w, 4, 2, T.Mix(T.Colors.input, T.Colors.text, 0.3))
         local kd = T.SZ(12)
         -- Кружок не выезжает за края дорожки
         local fx = math.Clamp((self.dfrac or 0) * w, kd / 2, math.max(kd / 2, w - kd / 2))
@@ -1087,15 +1200,20 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
 
     -- Кнопка-значение вместо поля: клик открывает диалог ввода.
     -- Сидит в верхней строке справа, дорожка внизу во всю ширину
-    local vbox = T.AccentButton(top, "")
+    local vbox = vgui.Create("DButton", top)
+    vbox:SetText("")
+    vbox.Paint = function(self, w, h)
+        draw.SimpleText(self.btnLabel or "", "GeminiText", w, h / 2,
+            self:IsHovered() and T.Colors.accent or T.Colors.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+    end
     vbox:Dock(RIGHT)
     vbox:SetWide(T.SZ(76))
-    vbox:DockMargin(0, 0, 8, 0)
+    vbox:DockMargin(0, 0, 0, 0)
     vbox.btnFont = "GeminiText"
     vbox.Think = function(self)
         local cur
         if isPct then
-            cur = string.format("%d%%", math.Round(ConVarValue() * 100))
+            cur = string.format("%d%%", math.Round((pending or ConVarValue()) * 100))
         else
             local fmt = "%." .. decimals .. "f"
             cur = string.format(fmt, ConVarValue())
@@ -1103,13 +1221,17 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
         self.btnLabel = cur
     end
     vbox.DoClick = function()
+        if not row:IsEnabled() then return end
         local initial = ConVarValue()
         if isPct then initial = initial * 100 end
         T.AskText(label, initial, true, nil, function(v)
             ApplyText(v)
         end)
     end
+    vbox.DoRightClick = function() bar:OnMousePressed(MOUSE_RIGHT) end
+    vbox.DoDoubleClick = vbox.DoRightClick
 
+    T.BindAvailability(row, convarName)
     return row
 end
 
@@ -1128,7 +1250,8 @@ function T.AccentButton(parent, label)
         self.hover = Lerp(FrameTime() * 12, self.hover or 0, self:IsHovered() and 1 or 0)
         local c = T.Corner()
         -- Плавный переход цвета, а не резкий скачок
-        local bgc = T.Mix(T.Colors.accentDk, T.Colors.accent, self.hover or 0)
+        local bgc = self.Secondary and T.Mix(T.Colors.row, T.Colors.red, (self.hover or 0) * 0.35)
+            or T.Mix(T.Colors.accentDk, T.Colors.accent, self.hover or 0)
         if self.Outlined then
             T.RBox(0, 0, w, h, c, T.Colors.text)
             local ic = math.max(0, c - 2)
@@ -1146,6 +1269,7 @@ function T.AccentButton(parent, label)
         if code == MOUSE_LEFT then T.ClickSound() end
         if OldPress then return OldPress(self, code) end
     end
+    T.BindAvailability(b)
     return b
 end
 
@@ -1210,12 +1334,13 @@ function T.StyleScroll(scroll)
         scroll:GetCanvas():DockPadding(0, 0, 12, 0)
     end
     if not IsValid(bar) then return end
-    bar:SetWide(6)
+    bar:SetWide(4)
     function bar:Paint() end
     if IsValid(bar.btnUp) then function bar.btnUp:Paint() end end
     if IsValid(bar.btnDown) then function bar.btnDown:Paint() end end
     function bar.btnGrip:Paint(w, h)
-        T.RBox(0, 0, w, h, 3, T.Colors.accent)
+        T.RBox(0, 0, w, h, 2, (self:IsHovered() or self.Depressed)
+            and T.Colors.accent or T.Mix(T.Colors.row, T.Colors.text, 0.3))
     end
 end
 
@@ -1297,6 +1422,7 @@ function T.ButtonGrid(parent, defs, forceDark)
     grid.GeminiBtns = {}
     for _, d in ipairs(defs) do
         local b = T.AccentButton(grid, d.label)
+        b.Secondary = d.secondary
         b:Dock(NODOCK)
         b:DockMargin(0, 0, 0, 0)
         b.btnFont = "GeminiSmall"

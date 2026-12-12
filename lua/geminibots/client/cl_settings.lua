@@ -13,6 +13,14 @@ GeminiBots.SettingsFrame = GeminiBots.SettingsFrame or nil
 
 local FIT_TIMER = "GeminiBots_SettingsFit"
 
+local function SaveScrollPositions(frame)
+    for id, data in pairs(frame.GeminiForms or {}) do
+        if data.built and IsValid(data.scroll) then
+            cookie.Set("geminibots_scroll_" .. id, data.scroll:GetVBar():GetScroll())
+        end
+    end
+end
+
 -- Строка по языку меню: { ru=..., uk=..., es=..., pt=..., en=... }, нет своей — английская
 local function L(t)
     return GeminiBots.LangStr(t)
@@ -99,7 +107,7 @@ local function FitForm(form)
             bottom = math.max(bottom, (ch:GetY() or 0) + (ch:GetTall() or 0) + 4)
         end
     end
-    form:SetTall(math.max(bottom + 8, 120))
+    form:SetTall(math.max(bottom + GeminiBots.Theme.SZ(24), 120))
 end
 
 local function BuildTab(frame, id)
@@ -107,7 +115,8 @@ local function BuildTab(frame, id)
     local data = frame.GeminiForms and frame.GeminiForms[id]
     if not data then return end
     local bar = IsValid(data.scroll) and data.scroll:GetVBar()
-    local scrollY = IsValid(bar) and bar:GetScroll() or 0
+    local scrollY = data.restoreScroll or (IsValid(bar) and bar:GetScroll() or 0)
+    data.restoreScroll = nil
     if id == "menu" then
         -- Вкладка меню строится через свою функцию ниже по файлу
         GeminiBots.BuildMenuTabInner(frame, data.form)
@@ -117,7 +126,15 @@ local function BuildTab(frame, id)
         GeminiBots.SetSettingsTarget(data.form, id, { noSharedHeader = true })
         GeminiBots.BuildSettingsMenu(data.form, id, { noSharedHeader = true })
     end
+    local function RestoreAvailability(panel)
+        if panel.GeminiAvailabilityThink and panel.Think ~= panel.GeminiAvailabilityThink then
+            GeminiBots.Theme.BindAvailability(panel, panel.GeminiAvailabilityConVar)
+        end
+        for _, child in ipairs(panel:GetChildren()) do RestoreAvailability(child) end
+    end
+    RestoreAvailability(data.form)
     FitForm(data.form)
+    data.built = true
     if IsValid(bar) then
         data.scroll:InvalidateLayout(true)
         bar.GeminiTarget = nil
@@ -188,11 +205,11 @@ function GeminiBots.BuildMenuTabInner(frame, form)
 
     local function header(text)
         local l = T.SpacedLabel(form, T.SZ(22))
-        l:DockMargin(0, 2, 0, 4)
+        l:DockMargin(0, T.SZ(#form:GetChildren() == 1 and 4 or 18), 0, T.SZ(4))
         l.GeminiText = text
         l.GeminiFont = "GeminiHeader"
         l.GeminiAX = TEXT_ALIGN_LEFT
-        l.GeminiX = 10
+        l.GeminiX = 0
         l.GeminiColor = T.Colors.text
     end
 
@@ -271,9 +288,11 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         function sw:Paint(w, h)
             local n = tonumber(self.swatchHex, 16)
             local c = Color(math.floor(n / 65536) % 256, math.floor(n / 256) % 256, n % 256)
-            -- Без обводки выбранного: цвет применяется сразу, видно и так.
-            -- Радиус едет за скруглением: при 0 — квадраты
             T.RBox(0, 0, w, h, math.min(h / 2, T.Corner()), c)
+            if T.CurrentAccent():upper() == self.swatchHex then
+                draw.SimpleText("✓", "GeminiText", w / 2, h / 2,
+                    T.ContrastColor(c), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
         end
         sw.DoClick = function()
             T.ClickSound()
@@ -389,22 +408,28 @@ function GeminiBots.BuildMenuTabInner(frame, form)
     header(L{
         ru = "Геометрия", uk = "Геометрія", es = "Geometría",
         pt = "Geometria", en = "Geometry" })
-    -- Выбор шрифта кнопкой-переключателем
-    local btnFont = T.AccentButton(form, "")
-    btnFont.DoClick = function()
-        local cur = T.FontFace()
-        local idx = 1
-        for i, f in ipairs(T.FontFaces) do
-            if f == cur then idx = i break end
+    local function ChoiceRow(label, name, values, current, display)
+        local row = vgui.Create("DPanel", form)
+        row:Dock(TOP)
+        row:DockMargin(0, 0, 0, 6)
+        row:SetTall(T.SZ(34))
+        row.Paint = function(_, w, h)
+            draw.SimpleText(label, "GeminiText", 0, h / 2, T.Colors.text,
+                TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         end
-        T.WriteConVar("geminibots_menu_font", T.FontFaces[(idx % #T.FontFaces) + 1])
+        local box = vgui.Create("DComboBox", row)
+        box:Dock(RIGHT)
+        box:SetWide(T.SZ(210))
+        box:SetSortItems(false)
+        for _, value in ipairs(values) do
+            box:AddChoice(display(value), value, value == current)
+        end
+        T.StyleComboFace(box)
+        box.OnSelect = function(_, _, _, value) T.WriteConVar(name, value) end
+        T.Tooltip(row, T.CvarTip(name))
     end
-    btnFont.Think = function(self)
-        self.btnLabel = L{
-            ru = "Шрифт: ", uk = "Шрифт: ", es = "Fuente: ",
-            pt = "Fonte: ", en = "Font: " } .. T.FontFace()
-    end
-    T.Tooltip(btnFont, T.CvarTip("geminibots_menu_font"))
+    ChoiceRow(L{ru="Шрифт", uk="Шрифт", es="Fuente", pt="Fonte", en="Font"},
+        "geminibots_menu_font", T.FontFaces, T.FontFace(), tostring)
     T.SliderRow(form, L{
         ru = "Скругление углов (0-16)", uk = "Заокруглення кутів (0-16)",
         es = "Radio de esquinas (0-16)", pt = "Raio dos cantos (0-16)",
@@ -431,35 +456,24 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         ru = "Звуки кликов", uk = "Звуки кліків", es = "Sonidos de clic",
         pt = "Sons de clique", en = "Click sounds" }, "geminibots_menu_sounds")
 
-    -- Режим частиц кнопкой-переключателем: выкл/созвездие/снег/дождь
-    local btnParticles = T.AccentButton(form, "")
-    btnParticles.DoClick = function()
-        local cur = T.ParticleMode()
-        local idx = 1
-        for i, m in ipairs(T.ParticleModes) do
-            if m == cur then idx = i break end
-        end
-        T.WriteConVar("geminibots_menu_particles",
-            T.ParticleModes[(idx % #T.ParticleModes) + 1])
-    end
-    btnParticles.Think = function(self)
-        self.btnLabel = L{
-            ru = "Частицы: ", uk = "Частинки: ", es = "Partículas: ",
-            pt = "Partículas: ", en = "Particles: " }
-            .. T.ParticleModeName(T.ParticleMode())
-    end
-    T.Tooltip(btnParticles, T.CvarTip("geminibots_menu_particles"))
+    ChoiceRow(L{ru="Частицы", uk="Частинки", es="Partículas", pt="Partículas", en="Particles"},
+        "geminibots_menu_particles", T.ParticleModes, T.ParticleMode(), T.ParticleModeName)
     T.ToggleRow(form, L{
         ru = "Частицы в цвете акцента", uk = "Частинки в кольорі акценту",
         es = "Partículas en color de acento", pt = "Partículas na cor de destaque",
         en = "Accent-colored particles" },
         "geminibots_menu_particles_accent")
 
-    GeminiBots.Theme.ButtonGrid(form, {
-        { label = L{
+    local resetGrid = GeminiBots.Theme.ButtonGrid(form, {
+        { secondary = true, label = L{
             ru = "Сбросить оформление", uk = "Скинути оформлення",
             es = "Restablecer apariencia", pt = "Redefinir aparência",
             en = "Reset appearance" }, fn = function()
+            if not form.GeminiResetConfirm or RealTime() > form.GeminiResetConfirm then
+                form.GeminiResetConfirm = RealTime() + 3
+                return
+            end
+            form.GeminiResetConfirm = nil
             T.WriteConVar("geminibots_menu_theme", "dark")
             T.WriteConVar("geminibots_menu_accent", "E39B2D")
             T.WriteConVar("geminibots_menu_corner", "8")
@@ -473,7 +487,7 @@ function GeminiBots.BuildMenuTabInner(frame, form)
             T.WriteConVar("geminibots_menu_font", "Roboto")
             BuildTab(frame, "menu")
         end },
-        { label = L{
+        { secondary = true, label = L{
             ru = "Сбросить позицию окон", uk = "Скинути позицію вікон",
             es = "Restablecer posición de ventanas", pt = "Redefinir posição das janelas",
             en = "Reset window positions" }, fn = function()
@@ -482,6 +496,18 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         end },
     })
 
+    local reset = resetGrid[1] and resetGrid[1].GeminiBtns[1]
+    if IsValid(reset) then
+        local original = reset.btnLabel
+        local oldThink = reset.Think
+        reset.Think = function(self)
+            if oldThink then oldThink(self) end
+            self.btnLabel = form.GeminiResetConfirm and RealTime() <= form.GeminiResetConfirm
+                and L{ru="Подтвердить сброс", uk="Підтвердити скидання",
+                    es="Confirmar restablecimiento", pt="Confirmar redefinição",
+                    en="Confirm reset"} or original
+        end
+    end
     T.MutedLabel(form, L{
         ru = "Открытие/закрытие окна: bind p geminibots_menu",
         uk = "Відкриття/закриття вікна: bind p geminibots_menu",
@@ -546,6 +572,7 @@ function GeminiBots.OpenSettings()
     local H = math.min(ScrH() * 0.9, T.SZ(680))
     frame:SetSize(W, H)
     frame:SetTitle("")
+    frame:DockPadding(0, 0, 0, 0)
     frame:ShowCloseButton(false)
     frame:SetDraggable(true)
     -- Без захвата клавиатуры: WASD идут в игру, с открытым меню можно ходить.
@@ -558,6 +585,7 @@ function GeminiBots.OpenSettings()
     frame:MoveToFront()
     GeminiBots.SettingsFrame = frame
     frame.OnRemove = function(self)
+        SaveScrollPositions(self)
         if GeminiBots.SettingsFrame == self then GeminiBots.SettingsFrame = nil end
     end
     frame.GeminiOpenedAt = CurTime()
@@ -790,12 +818,16 @@ function GeminiBots.OpenSettings()
         -- с ними контент дублируется и едет верстка.
         local form = vgui.Create("DPanel", scroll)
         form:Dock(TOP)
+        form:DockPadding(10, 0, 10, 0)
+        form.GeminiAdminOnly = t.id == "admin"
+        form.GeminiServerControls = t.id ~= "menu" and t.id ~= "about"
         form.Paint = function() end
         -- Метка для колбэка смены языка в cl_qmenu: эти панели он не трогает,
         -- их пересобирает свой колбэк (BuildTab + FitForm + подписи сайдбара)
         form.GeminiIsStandalone = true
         ShimForm(form)
-        frame.GeminiForms[t.id] = { form = form, scroll = scroll }
+        frame.GeminiForms[t.id] = { form = form, scroll = scroll,
+            restoreScroll = cookie.GetNumber("geminibots_scroll_" .. t.id, 0) }
 
         local nb = vgui.Create("DButton", nav)
         nb:Dock(TOP)
@@ -892,6 +924,7 @@ function GeminiBots.CloseSettings()
         GeminiBots.ArsenalFrame = nil
     end
     if not IsValid(fr) then return end
+    SaveScrollPositions(fr)
     GeminiBots.Theme.SaveWinPos("settings", fr)
     GeminiBots.SettingsFrame = nil
     local cv = GetConVar("geminibots_menu_fade")

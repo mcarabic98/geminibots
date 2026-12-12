@@ -128,7 +128,7 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
 
     if GeminiBots.LVS and GeminiBots.LVS.ValidateOrder and GeminiBots.LVS:ValidateOrder(bot)
         and bot.state ~= "combat" and bot.state ~= "flee" and bot.state ~= "evade_vehicle"
-        and bot.state ~= "ally_order" then self:SetState(bot, "ally_order") end
+        and bot.state ~= "ally_order" and bot.state ~= "enter_vehicle" then self:SetState(bot, "ally_order") end
     if bot.allyOrder and bot.allyOrder.kind == "attack" and GeminiBots.LVS:OrderGoal(bot) then
         bot.target = bot.allyOrder.target
     end

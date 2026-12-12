@@ -71,13 +71,13 @@ function M:BelongsTo(ent, base)
     return false
 end
 
-function M:CanEnter(bot, veh, requestedSeat)
+function M:CanEnter(bot, veh, requestedSeat, departingPlayer)
     if not self:IsAlive(veh) or not self:Profile(veh) then return false end
     if not veh:IsInitialized() or veh:GetAI() or veh:GetlvsLockedStatus() then return false end
     if veh:GetVelocity():Length() > 80 then return false end
     local seat = requestedSeat or (bot.lvsVehicle == veh and bot.lvsSeat) or veh:GetDriverSeat()
     local gunner = seat ~= veh:GetDriverSeat()
-    if not IsValid(seat) or IsValid(seat:GetDriver()) then return false end
+    if not IsValid(seat) or (IsValid(seat:GetDriver()) and seat:GetDriver() ~= departingPlayer) then return false end
     if gunner and seat.GetNWInt and seat:GetNWInt("pPodIndex", 0) == -1 then return false end
     local reserved = self.Reservations[gunner and seat or veh]
     if reserved and reserved ~= bot then return false end
@@ -100,6 +100,77 @@ function M:CanEnter(bot, veh, requestedSeat)
                 or (not self.CrewFriendly and (not gunner or GeminiBots.Vision:IsValidTarget(bot, pod:GetDriver()))) then return false end
         end
     end
+    return true
+end
+
+-- Explicit boarding uses the same permissions, locks and reservations as acquisition.
+function M:OrderBoard(bot, veh)
+    local disabled = GeminiBots.Config.DisabledStates or {}
+    if not Enabled() or disabled.enter_vehicle or disabled.drive_vehicle
+        or bot.ply:InVehicle() or not self:IsAlive(veh) then return false end
+    local seats = {veh:GetDriverSeat()}
+    for _, seat in pairs(veh:GetPassengerSeats()) do seats[#seats + 1] = seat end
+    for _, seat in ipairs(seats) do
+        if self:CanEnter(bot, veh, seat) then
+            GeminiBots.FSM:SetState(bot, "idle") -- release an earlier approach first
+            bot.lvsVehicle, bot.lvsSeat = veh, seat
+            bot.lvsGunner = seat ~= veh:GetDriverSeat()
+            bot.lvsPassenger = bot.lvsGunner and (not seat.lvsGetWeapon or not IsValid(seat:lvsGetWeapon()))
+            self.Reservations[bot.lvsGunner and seat or veh] = bot
+            GeminiBots.FSM:SetState(bot, "enter_vehicle")
+            return true
+        end
+    end
+    return false
+end
+
+function M:OrderSwap(bot, owner)
+    local veh = self:BaseOf(owner)
+    local disabled = GeminiBots.Config.DisabledStates or {}
+    if not Enabled() or disabled.drive_vehicle or not self:IsAlive(veh)
+        or self:BaseOf(bot.ply) ~= veh or not self:CanDismount(veh)
+        or bot.lvsSwapPending or owner.GeminiSwapPending then return false end
+    local botSeat, ownerSeat = bot.ply:GetVehicle(), owner:GetVehicle()
+    if botSeat == ownerSeat or not self:CanEnter(bot, veh, ownerSeat, owner)
+        or (botSeat == veh:GetDriverSeat() and hook.Run("LVS.CanPlayerDrive", owner, veh) == false)
+        or hook.Run("LVS.OnPlayerRequestSeatSwitch", bot.ply, veh, botSeat, ownerSeat) == false
+        or hook.Run("LVS.OnPlayerRequestSeatSwitch", owner, veh, ownerSeat, botSeat) == false then return false end
+    bot.lvsSwapPending, owner.GeminiSwapPending = true, true
+    GeminiBots.FSM:SetState(bot, "idle")
+    self:Release(bot, true)
+    if bot.ply:InVehicle() then bot.ply:ExitVehicle() end
+    owner:ExitVehicle()
+    local function enter(ply, seat, old)
+        if not IsValid(ply) or ply:InVehicle() or not IsValid(seat) or IsValid(seat:GetDriver()) then return false end
+        ply:EnterVehicle(seat)
+        if ply:GetVehicle() ~= seat then return false end
+        if veh.AlignView then veh:AlignView(ply, seat ~= veh:GetDriverSeat()) end
+        if veh.OnSwitchSeat then veh:OnSwitchSeat(ply, old, seat) end
+        return true
+    end
+    timer.Simple(0, function()
+        bot.lvsSwapPending, owner.GeminiSwapPending = nil, nil
+        local valid = self:IsAlive(veh) and IsValid(owner) and owner:Alive()
+            and IsValid(bot.ply) and bot.ply:Alive() and GeminiBots:GetBot(bot.ply) == bot
+            and self:AreOrderAllies(bot, owner) and self:CanEnter(bot, veh, ownerSeat)
+            and IsValid(botSeat) and not IsValid(botSeat:GetDriver())
+            and not owner:InVehicle() and not bot.ply:InVehicle()
+            and (botSeat ~= veh:GetDriverSeat() or hook.Run("LVS.CanPlayerDrive", owner, veh) ~= false)
+            and hook.Run("LVS.OnPlayerRequestSeatSwitch", bot.ply, veh, botSeat, ownerSeat) ~= false
+            and hook.Run("LVS.OnPlayerRequestSeatSwitch", owner, veh, ownerSeat, botSeat) ~= false
+        if valid and enter(owner, botSeat, ownerSeat) then
+            if enter(bot.ply, ownerSeat, botSeat) then
+                hook.Run("LVS.UpdateRelationship", veh)
+                return
+            end
+            owner:ExitVehicle()
+        end
+        -- If an entry hook refuses the exchange, restore each free original seat.
+        if self:IsAlive(veh) then
+            enter(owner, ownerSeat, ownerSeat)
+            enter(bot.ply, botSeat, botSeat)
+        end
+    end)
     return true
 end
 
@@ -230,6 +301,10 @@ end
 
 function Enter:Update(bot)
     local veh = bot.lvsVehicle
+    if bot.allyOrder and bot.allyOrder.kind == "board" and M.ValidateOrder and not M:ValidateOrder(bot) then
+        GeminiBots.FSM:SetState(bot, "idle")
+        return
+    end
     if not Enabled() or not M:CanEnter(bot, veh) or CurTime() > bot.stateData.deadline then
         GeminiBots.FSM:SetState(bot, "idle")
         return
@@ -248,6 +323,9 @@ function Enter:Update(bot)
                 veh:SetPassenger(bot.ply)
             end
             if bot.ply:GetVehicle() == seat then
+                if bot.allyOrder and bot.allyOrder.kind == "board" then
+                    bot.allyOrder.kind, bot.allyOrder.pos = "hold", veh:GetPos()
+                end
                 GeminiBots.FSM:SetState(bot, "drive_vehicle")
             else
                 if bot.ply:InVehicle() then bot.ply:ExitVehicle() end
@@ -272,6 +350,7 @@ function Enter:Exit(bot)
     GeminiBots.Navigator:Stop(bot)
     local veh = bot.lvsVehicle
     if not M:IsVehicle(veh) or bot.ply:GetVehicle() ~= (bot.lvsSeat or veh:GetDriverSeat()) then
+        if bot.allyOrder and bot.allyOrder.kind == "board" then bot.allyOrder = nil end
         M:Release(bot, true)
     end
 end
@@ -783,6 +862,7 @@ end
 
 -- Called before the pedestrian FSM. State changes still use normal Exit cleanup.
 function M:HandleDriver(bot, dt)
+    if bot.lvsSwapPending then return true end
     -- A bot may be seated by a tool or another addon, without our entry state.
     if bot.state ~= "drive_vehicle" then
         local seated = self:BaseOf(bot.ply)

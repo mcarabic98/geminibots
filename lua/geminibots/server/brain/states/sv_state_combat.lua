@@ -40,6 +40,20 @@ function State:Update(bot, dt)
     -- сначала пробуем прострел (стекло/хрупкое + свежий след), иначе разведка.
     -- Взгляд — на точку потери: иначе бот идет и смотрит в стену
     local hasLOS = GeminiBots.Vision:HasLineOfSight(bot, target)
+    local orders = GeminiBots.LVS
+    local order = orders and orders.ValidateOrder and orders:ValidateOrder(bot)
+    if order and order.kind == "guard" then
+        -- Defend the assigned point without chasing enemies across the map.
+        if not hasLOS or ply:GetPos():DistToSqr(order.pos) > 350 ^ 2 then
+            bot.target = nil
+            GeminiBots.FSM:SetState(bot, "ally_order")
+            return
+        end
+        GeminiBots.Combat:Update(bot, dt)
+        GeminiBots.Navigator:Stop(bot)
+        bot.forwardMove, bot.sideMove = 0, 0
+        return
+    end
     if not hasLOS and bot.lastKnownTargetPos then
         -- Поисковый взгляд на точку потери — только по горизонтали.
         -- Точка — это НОГИ цели (+45), и когда бот оказывается почти над ней

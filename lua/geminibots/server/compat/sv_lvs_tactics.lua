@@ -73,7 +73,13 @@ end
 function M:WeaponRole(weapon)
     if weapon.GeminiBotsRole then return weapon.GeminiBotsRole end
     local icon = weapon.Icon
-    local iconName = icon and icon.GetName and icon:GetName() or tostring(icon or "")
+    local iconName = ""
+    local iconType = type(icon)
+    if iconType == "string" then
+        iconName = icon
+    elseif (iconType == "IMaterial" or iconType == "table") and isfunction(icon.GetName) then
+        iconName = tostring(icon:GetName() or "")
+    end
     local name = string.lower(table.concat({tostring(weapon.Name or ""), tostring(weapon.PrintName or ""),
         tostring(weapon.Projectile or ""), iconName}, " "))
     if name:find("torpedo", 1, true) then return "torpedo" end

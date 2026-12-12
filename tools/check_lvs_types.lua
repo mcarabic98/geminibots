@@ -65,6 +65,7 @@ local function entity()
     function e:WorldSpaceCenter() return self.pos end
     function e:GetChildren() return self.children end
     function e:GetClass() return self.class end
+    function e:Nick() return self.name or "" end
     function e:GetHP() return self.hp end
     function e:GetMaxHP() return self.maxHP end
     function e:GetParent() return nil end
@@ -312,6 +313,13 @@ util.AddNetworkString=function() end
 local receivers={}
 net={Receive=function(name,fn) receivers[name]=fn end}
 dofile("lua/geminibots/server/compat/sv_lvs_tactics.lua")
+for _, icon in ipairs({true, false, 42, function() end, {}, {GetName = true}}) do
+    assert(M:WeaponRole({Icon=icon})=="generic", "unsupported icon type must be ignored")
+    assert(M:WeaponRole({Name="Cannon",Icon=icon})=="cannon", "invalid icon must not hide weapon name")
+end
+assert(M:WeaponRole({})=="generic", "missing icon must be supported")
+assert(M:WeaponRole({Icon="lvs/weapons/rocket.png"})=="rocket", "string icon classification failed")
+assert(M:WeaponRole({Icon={GetName=function() return "lvs/weapons/bomb" end}})=="bomb", "material icon classification failed")
 local tactical,tp=bot()
 CFG.LVS.Team=2
 M:InitializeBot(tactical)
@@ -391,6 +399,11 @@ function admin:IsPlayer() return true end
 function admin:Alive() return true end
 function admin:lvsGetAITeam() return self.aiTeam or 2 end
 function admin:ChatPrint(message) self.message=message end
+function admin:InVehicle() return IsValid(self.seat) end
+function admin:GetVehicle() return self.seat end
+function admin:lvsGetVehicle() return self.base end
+function admin:EnterVehicle(s) self.seat=s s.driver=self end
+function admin:ExitVehicle() self.seat.driver=nil self.seat=nil self.base=nil end
 RunConsoleCommand=function() end
 net.ReadUInt=function() return 2 end
 receivers.GeminiBots_LVSGlobalTeam(nil,admin)
@@ -408,6 +421,7 @@ receivers.GeminiBots_LVSBotPolicy(nil,admin)
 assert(policyPly:lvsGetAITeam()==2 and secondPly:lvsGetAITeam()==2,"rapid individual policies dropped")
 
 string.Trim=function(s) return s:match("^%s*(.-)%s*$") end
+GAMEMODE={IsSandboxDerived=true}
 GeminiBots.Utf8Lower=string.lower
 dofile("lua/geminibots/server/chat/sv_orders.lua")
 events.PlayerSay(admin,"!bots follow")
@@ -441,3 +455,127 @@ assert(not M:OrderGoal(policyBot) and not policyBot.allyOrder,"attack retained f
 now=now+1 events.PlayerSay(admin,"!bots follow")
 now=now+301 assert(not M:ValidateOrder(policyBot),"expired order retained")
 print("LVS batch/rapid team assignment and allied chat order checks OK")
+
+local translations = {
+    {"!боты по машинам", "!боты поменяйся со мной", "!боты следуй за мной", "!боты охраняй точку"},
+    {"!bots mount up", "!bots switch seats", "!bots stick with me", "!bots defend this position"},
+    {"!боти сісти в транспорт", "!боти помінятися місцями", "!боти йди за мною", "!боти охороняй точку"},
+    {"!bots sube al vehículo", "!bots cambia conmigo", "!bots sígueme", "!bots defiende este punto"},
+    {"!robôs embarcar", "!bots troca comigo", "!bots me siga", "!bots protejam este ponto"},
+}
+for _, variants in ipairs(translations) do
+    for index, kind in ipairs({"board", "swap", "follow", "guard"}) do
+        assert(M:ParseOrder(variants[index]) == kind, "localized order rejected: " .. variants[index])
+    end
+end
+assert(M:ParseOrder("!bots SÍGUEME!") == "follow", "accented uppercase order rejected")
+assert(not M:ParseOrder("please follow me"), "ordinary chat treated as an order")
+local orderHull, orderDriver = vehicle("car")
+function orderHull:GetAITEAM() return 2 end
+function orderHull:IsPlayer() return false end
+local orderPassenger = entity()
+function orderPassenger:GetDriver() return self.driver end
+function orderPassenger:GetNWInt() return 2 end
+orderHull.passengers={orderPassenger}
+local boarded, boardedPly=bot()
+local boarded2, boardedPly2=bot()
+boardedPly.aiTeam,boardedPly2.aiTeam=2,2
+bots={[boardedPly]=boarded,[boardedPly2]=boarded2}
+M.Reservations={}
+admin.pos=Vector(0,0,40)
+function admin:GetEyeTrace() return {Entity=orderHull,Hit=true,HitPos=Vector(600,0,40)} end
+function orderHull:SetPassenger(p) p:EnterVehicle(orderDriver) p.base=self end
+now=now+1 events.PlayerSay(admin,"!bots get in")
+assert(boarded.state=="enter_vehicle" and boarded2.state=="enter_vehicle", "boarding not started")
+assert(boarded.lvsSeat~=boarded2.lvsSeat, "two allies reserved the same seat")
+FSM.States.enter_vehicle:Update(boarded)
+FSM.States.enter_vehicle:Update(boarded2)
+-- Mock the engine's base lookup for the passenger.
+boardedPly.base,boardedPly2.base=orderHull,orderHull
+assert(boardedPly:InVehicle() and boardedPly2:InVehicle(), "ordered boarding failed")
+assert(boarded.allyOrder.kind=="hold" and boarded2.allyOrder.kind=="hold", "boarding order did not settle")
+M:Release(boarded2,true) FSM:SetState(boarded2,"idle")
+M:Release(boarded,true) FSM:SetState(boarded,"idle")
+assert(not M:OrderSwap(boarded,admin), "swap outside vehicle accepted")
+-- Exchange with a seated ally, using deferred entry like native LVS.
+admin:EnterVehicle(orderPassenger) admin.base=orderHull
+boardedPly:EnterVehicle(orderDriver) boardedPly.base=orderHull
+M:HandleDriver(boarded,0.1)
+local deferred
+timer.Simple=function(_,fn) deferred=fn end
+now=now+1 events.PlayerSay(admin,"!bots swap seats")
+assert(deferred and boarded.lvsSwapPending, "seat exchange not scheduled")
+deferred()
+assert(admin:GetVehicle()==orderDriver and boardedPly:GetVehicle()==orderPassenger, "seat exchange failed")
+assert(not boarded.lvsSwapPending and not admin.GeminiSwapPending, "exchange left pending flags")
+admin.base,boardedPly.base=orderHull,orderHull
+M:HandleDriver(boarded,0.1)
+-- A veto must keep both occupants in their original seats.
+local originalRun=hook.Run
+hook.Run=function(name) if name=="LVS.OnPlayerRequestSeatSwitch" then return false end end
+assert(not M:OrderSwap(boarded,admin), "seat-switch veto ignored")
+assert(admin:GetVehicle()==orderDriver and boardedPly:GetVehicle()==orderPassenger)
+hook.Run=originalRun
+-- Refusal by an engine entry hook restores the original arrangement.
+local originalEnter=boardedPly.EnterVehicle
+boardedPly.EnterVehicle=function(self,seat)
+    if seat~=orderDriver then originalEnter(self,seat) end
+end
+assert(M:OrderSwap(boarded,admin), "rollback exchange not scheduled")
+deferred()
+assert(admin:GetVehicle()==orderDriver and boardedPly:GetVehicle()==orderPassenger, "failed exchange lost original seats")
+boardedPly.EnterVehicle=originalEnter
+admin.base,boardedPly.base=orderHull,orderHull
+admin:ExitVehicle() M:Release(boarded,true) FSM:SetState(boarded,"idle")
+now=now+1 events.PlayerSay(admin,"!bots guard this point")
+assert(boarded.allyOrder.kind=="guard" and boarded.allyOrder.pos.x==600, "guard point is not crosshair position")
+admin.pos=Vector(-500,0,0)
+assert(M:OrderGoal(boarded).x==600, "guard point followed owner")
+boardedPly.pos=Vector(600,0,40)
+FSM.States.ally_order:Update(boarded)
+assert(not boarded.path and boarded.allyOrder, "guard did not hold assigned point")
+dofile("lua/geminibots/server/brain/states/sv_state_combat.lua")
+function boardedPly:Health() return 100 end
+function boardedPly:GetMaxHealth() return 100 end
+GeminiBots.Vision.HasLineOfSight=function() return true end
+local fired=0
+GeminiBots.Combat={Update=function(_,b) fired=fired+1 b.sideMove=200 b.path={} end}
+boarded.target=orderedEnemy orderedEnemy.enemy=true
+FSM:SetState(boarded,"combat")
+FSM.States.combat:Update(boarded,0.1)
+assert(fired==1 and not boarded.path and boarded.sideMove==0, "guard abandoned post while firing")
+GeminiBots.Vision.HasLineOfSight=function() return false end
+FSM.States.combat:Update(boarded,0.1)
+assert(boarded.state=="ally_order", "guard chased an unseen target")
+local previousLVS=LVS
+LVS=nil GAMEMODE={}
+function boardedPly:Team() return 7 end
+function admin:Team() return 7 end
+assert(M:AreOrderAllies(boarded,admin), "gamemode allies require LVS")
+function admin:Team() return 8 end
+assert(not M:AreOrderAllies(boarded,admin), "gamemode enemy accepted orders")
+LVS=previousLVS GAMEMODE={IsSandboxDerived=true}
+print("Multilingual boarding, distinct seats, exchange, permissions and guard-point checks OK")
+boardedPly.name, boardedPly2.name = "Бот1", "Бот2"
+local firstOrder = boarded.allyOrder
+now=now+1 events.PlayerSay(admin,"Бот2 стой тут")
+assert(boarded2.allyOrder.kind=="guard" and boarded.allyOrder==firstOrder, "named guard reached another bot")
+local secondOrder=boarded2.allyOrder
+M.Reservations={}
+if boardedPly:InVehicle() then boardedPly:ExitVehicle() end
+now=now+1 events.PlayerSay(admin,"Бот1 садись")
+assert(boarded.state=="enter_vehicle" and boarded.allyOrder.kind=="board", "named boarding rejected")
+assert(boarded2.allyOrder==secondOrder, "named boarding changed another bot's order")
+local kind,recipient=M:ParseOrder("Бот2, follow me!")
+assert(kind=="follow" and recipient==boarded2, "comma addressing rejected")
+boardedPly2.name="Alpha [1]. Test"
+kind,recipient=M:ParseOrder("alpha [1]. test: stay here")
+assert(kind=="guard" and recipient==boarded2, "spaces or pattern characters broke nickname")
+assert(not M:ParseOrder("Alpha [1]. Tester stay here"), "partial nickname accepted")
+boardedPly2.name="Бот1"
+assert(not M:ParseOrder("Бот1 садись"), "duplicate nickname selected an arbitrary bot")
+boardedPly2.name="Бот2" boardedPly2.aiTeam=1
+secondOrder=boarded2.allyOrder
+now=now+1 events.PlayerSay(admin,"Бот2 за мной")
+assert(boarded2.allyOrder==secondOrder, "named enemy accepted order")
+print("Named orders, punctuation, exact nicknames, duplicate names and alliance checks OK")
