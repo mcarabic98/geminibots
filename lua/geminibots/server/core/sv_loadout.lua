@@ -528,8 +528,9 @@ end
 
 -- Добавить оружие в пул
 function GeminiBots.Loadout:AddWeapon(class)
-    if not class or class == "" then return false end
+    if not isstring(class) then return false end
     class = string.lower(string.Trim(class))
+    if #class > 128 or not class:match("^[a-z0-9_%-]+$") then return false end
 
     for _, c in ipairs(self.Pool) do
         if c == class then return false end -- Уже в списке
@@ -577,21 +578,22 @@ end
 -- Включить/выключить конкретное оружие
 -- Если оружия нет в пуле, но оно установлено: включение = добавить в пул.
 -- Технические базы (bobs_gun_base и т.п.) в пул не добавляются никогда.
-function GeminiBots.Loadout:SetWeaponActive(class, active)
-    if not class then return end
+function GeminiBots.Loadout:SetWeaponActive(class, active, deferSave)
+    if not isstring(class) then return end
     class = string.lower(string.Trim(class))
+    if #class > 128 or not class:match("^[a-z0-9_%-]+$") then return end
     active = (active == true)
 
     if active and not table.HasValue(self.Pool, class) then
         if self:IsWeaponExcluded(class) then return end
         if self:IsWeaponAvailable(class) then
             table.insert(self.Pool, class)
-            SavePoolToFile()
+            if not deferSave then SavePoolToFile() end
         end
     end
 
     self.Active[class] = active
-    SaveActiveState()
+    if not deferSave then SaveActiveState() end
 end
 
 -- Вычистить из пула технические базы и мусор (память + weapons.txt)
@@ -979,7 +981,18 @@ local function RefreshWeaponUI()
     SendArsenalToClient(nil, false)
 end
 
+-- Arsenal scans and compressed responses are expensive; bound requests per player.
+local function AllowCatalogRequest(ply, key)
+    if not IsValid(ply) then return false end
+    local now = CurTime()
+    ply.GeminiBots_CatalogRequests = ply.GeminiBots_CatalogRequests or {}
+    if now < (ply.GeminiBots_CatalogRequests[key] or 0) then return false end
+    ply.GeminiBots_CatalogRequests[key] = now + 1
+    return true
+end
+
 net.Receive("GeminiBots_RequestWeaponPool", function(len, ply)
+    if not AllowCatalogRequest(ply, "pool") then return end
     local includeMissing = false
     if len and len > 0 then
         local ok, val = pcall(net.ReadBool)
@@ -989,6 +1002,7 @@ net.Receive("GeminiBots_RequestWeaponPool", function(len, ply)
 end)
 
 net.Receive("GeminiBots_RequestArsenal", function(len, ply)
+    if not AllowCatalogRequest(ply, "arsenal") then return end
     local includeMissing = false
     if len and len > 0 then
         local ok, val = pcall(net.ReadBool)
@@ -1013,11 +1027,13 @@ net.Receive("GeminiBots_BulkWeapons", function(len, ply)
     if not istable(tbl) then return end
     for _, entry in ipairs(tbl) do
         if isstring(entry) then
-            GeminiBots.Loadout:SetWeaponActive(entry, true)
+            GeminiBots.Loadout:SetWeaponActive(entry, true, true)
         elseif istable(entry) and entry.class then
-            GeminiBots.Loadout:SetWeaponActive(entry.class, entry.active ~= false)
+            GeminiBots.Loadout:SetWeaponActive(entry.class, entry.active ~= false, true)
         end
     end
+    SavePoolToFile()
+    SaveActiveState()
     RefreshWeaponUI()
 end)
 
@@ -1200,9 +1216,12 @@ end, nil, "Перезагрузить список оружия из data/gemini
 
 -- Дамп метаданных оружия в файл: класс | категория | HoldType | спавн.
 -- Для точной типизации паков: geminibots_weapon_dump weapon_swcs
--- Намеренно без проверки админа и с перехватом ошибок: команда
--- диагностическая, а тихий return уже один раз стоил нам дня отладки.
+-- Команда пишет файл на сервере, поэтому доступна только администрации.
 concommand.Add("geminibots_weapon_dump", function(ply, cmd, args)
+    if IsValid(ply) and not ply:IsSuperAdmin() and not ply:IsAdmin() and not game.SinglePlayer() then
+        ply:ChatPrint("[GeminiBots] Для выгрузки оружия нужны права администратора.")
+        return
+    end
     print("[GeminiBots] weapon_dump: старт...")
     local ok, err = xpcall(function()
         local prefix = string.lower(args[1] or "")

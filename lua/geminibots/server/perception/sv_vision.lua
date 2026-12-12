@@ -24,6 +24,10 @@ function GeminiBots.Vision:IsValidTarget(bot, ent)
     if not IsValid(ent) then return false end
     if ent == bot.ply then return false end
 
+    if GeminiBots.LVS and GeminiBots.LVS:IsVehicle(ent) then
+        return GeminiBots.LVS:IsHostile(bot, ent)
+    end
+
     -- Дроны Drones Rewrite и их манки-цели: на каждый дрон навешано 6
     -- npc_bullseye-приманок (не solid, часть невидима). Через generic-NPC
     -- адаптер бот вечно лочился в combat на невидимую приманку
@@ -49,6 +53,10 @@ function GeminiBots.Vision:IsValidTarget(bot, ent)
         -- в упор, из-за чего бот вечно пятится от "врага" в нуле юнитов
         if ent:GetObserverMode() ~= OBS_MODE_NONE then return false end
         if ent:GetMoveType() == MOVETYPE_OBS then return false end
+
+        if GeminiBots.LVS and GeminiBots.LVS.AreAllies and GeminiBots.LVS:AreAllies(bot, ent) then
+            return false
+        end
 
         -- Если командная игра (например, TTT или команды DarkRP/CW)
         -- Murder: все в одной команде специально — вместо этого фильтр ролей
@@ -86,6 +94,9 @@ end
 -- мгновение, потом idle, по кругу
 function GeminiBots.Vision:IsEntAlive(ent)
     if not IsValid(ent) then return false end
+    if GeminiBots.LVS and GeminiBots.LVS:IsVehicle(ent) then
+        return GeminiBots.LVS:IsAlive(ent)
+    end
     if ent.IS_DRR and GeminiBots.Drones and GeminiBots.Drones.IsAliveDrone then
         return GeminiBots.Drones:IsAliveDrone(ent) == true
     end
@@ -97,6 +108,12 @@ end
 -- Разрешен ли класс сущности режимом целей (both/pve/players/npcs)
 function GeminiBots.Vision:CanTargetClass(bot, ent)
     if not IsValid(ent) then return false end
+    if ent.IS_DRR and GeminiBots.Drones then
+        return GeminiBots.Drones:IsHostileDrone(bot, ent)
+    end
+    if GeminiBots.LVS and GeminiBots.LVS:IsVehicle(ent) then
+        return GeminiBots.LVS:IsHostile(bot, ent)
+    end
     local cfg = GeminiBots.Config
     local mode = cfg and cfg.Targeting and cfg.Targeting.Mode or "both"
     if mode == "players" then return ent:IsPlayer() end
@@ -340,6 +357,9 @@ function GeminiBots.Vision:FindBestTarget(bot)
     local Drones = GeminiBots.Drones
     if Drones and Drones.AllHostileDrones then
         Drones:AllHostileDrones(bot, botPos, (cfg and cfg.VisionRange) or 2500, candidates)
+    end
+    if GeminiBots.LVS then
+        GeminiBots.LVS:AllHostile(bot, botPos, (cfg and cfg.VisionRange) or 2500, candidates)
     end
 
     local bestPlayer, bestPlayerDist = nil, math.huge

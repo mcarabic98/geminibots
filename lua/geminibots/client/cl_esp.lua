@@ -72,7 +72,7 @@ net.Receive("GeminiBots_ESPData", function()
             reye = Vector(eye.x, eye.y, eye.z),
             hp = net.ReadUInt(16),
             maxhp = net.ReadUInt(16),
-            state = net.ReadUInt(3),
+            state = net.ReadUInt(4),
             target = net.ReadString(),
             weapon = net.ReadString(),
             flags = net.ReadUInt(4),
@@ -93,6 +93,8 @@ net.Receive("GeminiBots_ESPData", function()
             entry.invG = gtr.Hit and (gtr.HitPos + Vector(0, 0, 4)) or iv
         end
         entry.cheat = net.ReadUInt(3)
+        entry.lvsAction = net.ReadString()
+        entry.order = net.ReadString()
         local old = IsValid(ent) and oldByEnt[ent] or nil
         if old and old.rpos and old.rpos:Distance(pos) < 400 then
             entry.rpos = old.rpos
@@ -104,7 +106,8 @@ net.Receive("GeminiBots_ESPData", function()
 end)
 
 -- Порядок ДОЛЖЕН совпадать с STATE_IDS на сервере (+1: Lua-индекс с 1)
-local STATE_NAMES = { "idle", "wander", "combat", "flee", "investigate", "plant", "defuse", "?" }
+local STATE_NAMES = { "idle", "wander", "combat", "flee", "investigate", "plant", "defuse",
+    "enter_vehicle", "drive_vehicle", "repair_vehicle", "evade_vehicle", "ally_order" }
 local STATE_COLORS = {
     Color(80, 200, 120), -- idle: зеленый
     Color(80, 200, 120), -- wander: зеленый
@@ -113,7 +116,11 @@ local STATE_COLORS = {
     Color(100, 200, 255), -- investigate: голубой
     Color(255, 150, 50), -- plant: оранжевый
     Color(80, 220, 255), -- defuse: циан
-    Color(180, 180, 180) -- ?: серый
+    Color(120, 180, 255), -- enter_vehicle
+    Color(100, 200, 255), -- drive_vehicle
+    Color(100, 240, 180), -- repair_vehicle
+    Color(255, 190, 80), -- evade_vehicle
+    Color(160, 200, 255), -- ally_order
 }
 
 -- Пары костей для скелета (имена ValveBiped есть у всех playermodel)
@@ -258,7 +265,7 @@ hook.Add("HUDPaint", "GeminiBots_DrawESP", function()
         local height = math.abs(feet.y - head.y)
         if height < 4 then continue end
 
-        local col = STATE_COLORS[b.state + 1] or STATE_COLORS[8]
+        local col = STATE_COLORS[b.state + 1] or STATE_COLORS[1]
         local w = height * 0.45
         local x, y = feet.x - w / 2, head.y
 
@@ -311,6 +318,8 @@ hook.Add("HUDPaint", "GeminiBots_DrawESP", function()
             ty = ty + 13
         end
         local flags = b.flags or 0
+        if b.lvsAction ~= "" then textc("LVS: " .. b.lvsAction, ESPColors.sound) end
+        if b.order ~= "" then textc("Приказ: " .. b.order, ESPColors.sound) end
         if bit.band(flags, 1) ~= 0 then
             textc(string.format(st.blind, (b.blind or 0) / 10), ESPColors.blind)
         end

@@ -12,6 +12,7 @@ T.IconMaterials = {
     -- Mipmaps average the 256px source when reduced to small menu sizes.
     cog = Material("geminibots/lucide/settings.png", "smooth mips"),
     gun = Material("geminibots/lucide/crosshair.png", "smooth mips"),
+    car = Material("geminibots/lucide/car.png", "smooth mips"),
     bomb = Material("geminibots/lucide/bomb.png", "smooth mips"),
     shield = Material("geminibots/lucide/shield-check.png", "smooth mips"),
     palette = Material("geminibots/lucide/palette.png", "smooth mips"),

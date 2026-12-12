@@ -43,6 +43,7 @@ return {
 
 GeminiBots.FSM.CustomStates = GeminiBots.FSM.CustomStates or {}
 GeminiBots.FSM.StateSource = GeminiBots.FSM.StateSource or {}
+GeminiBots.FSM.CustomStateOriginals = GeminiBots.FSM.CustomStateOriginals or {}
 
 -- Загрузка/перезагрузка кастомных состояний из data
 function GeminiBots.FSM:LoadCustomStates()
@@ -55,8 +56,8 @@ function GeminiBots.FSM:LoadCustomStates()
         -- Пусто: кладем пример, чтобы было с чего начать
         file.Write(STATES_DIR .. "/_example.lua", TEMPLATE)
         GeminiBots:Log("Папка %s пуста, положен пример _example.lua.", STATES_DIR)
-        return 0
     end
+    files = files or {}
 
     -- Убираем прошлые кастомные, которых больше нет на диске
     local present = {}
@@ -65,9 +66,19 @@ function GeminiBots.FSM:LoadCustomStates()
     end
     for name in pairs(self.CustomStates) do
         if not present[name] then
-            self.States[name] = nil
-            self.StateSource[name] = nil
+            local affected = {}
+            for _, bot in pairs(GeminiBots:GetAllBots()) do
+                if bot.state == name then
+                    self.States[name]:Exit(bot)
+                    bot.state = nil
+                    affected[#affected + 1] = bot
+                end
+            end
+            self.States[name] = self.CustomStateOriginals[name]
+            self.StateSource[name] = self.States[name] and "builtin" or nil
+            self.CustomStateOriginals[name] = nil
             self.CustomStates[name] = nil
+            for _, bot in ipairs(affected) do self:SetState(bot, "idle") end
         end
     end
 
@@ -96,6 +107,7 @@ function GeminiBots.FSM:LoadCustomStates()
 
         if self.States[name] and not self.CustomStates[name] then
             GeminiBots:Warn("Состояние %s перекрывает встроенное!", name)
+            self.CustomStateOriginals[name] = self.States[name]
         end
         self:RegisterState(name, tbl)
         self.CustomStates[name] = true
@@ -213,7 +225,7 @@ net.Receive("GeminiBots_ToggleState", function(_, ply)
 
     local dis = {}
     local cv = GetConVar("geminibots_disabled_states")
-    for n in string.gmatch(string.lower(cv and cv:GetString() or ""), "[a-z_]+") do
+    for n in string.gmatch(string.lower(cv and cv:GetString() or ""), "[a-z][a-z0-9_]*") do
         dis[n] = true
     end
     if enabled then

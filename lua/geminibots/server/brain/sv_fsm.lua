@@ -60,6 +60,10 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
     -- Метка источника взгляда: кто последним поставил desired (диагностика зонда)
     bot.viewSrc = nil
 
+    -- За рулём работает отдельное состояние: пешие сенсоры, бой и путь
+    -- не должны перехватывать управление транспортом.
+    if GeminiBots.LVS and GeminiBots.LVS:HandleDriver(bot, dt) then return end
+
     -- 1. Обновление сенсорной памяти
     GeminiBots.Memory:Update(bot)
 
@@ -113,12 +117,26 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
                     end
 
                     -- Если не были в бою, немедленно переключаемся
-                    if bot.state ~= "combat" and bot.state ~= "flee" then
+                    if bot.state ~= "combat" and bot.state ~= "flee" and bot.state ~= "enter_vehicle"
+                        and bot.state ~= "evade_vehicle" then
                         self:SetState(bot, "combat")
                     end
                 end
             end
         end
+    end
+
+    if GeminiBots.LVS and GeminiBots.LVS.ValidateOrder and GeminiBots.LVS:ValidateOrder(bot)
+        and bot.state ~= "combat" and bot.state ~= "flee" and bot.state ~= "evade_vehicle"
+        and bot.state ~= "ally_order" then self:SetState(bot, "ally_order") end
+    if bot.allyOrder and bot.allyOrder.kind == "attack" and GeminiBots.LVS:OrderGoal(bot) then
+        bot.target = bot.allyOrder.target
+    end
+    if not bot.allyOrder and GeminiBots.Drones and GeminiBots.Drones:UpdateBot(bot) then return end
+    if GeminiBots.LVS then GeminiBots.LVS:TryAcquire(bot) end
+    if bot.state == "combat" and GeminiBots.LVS and GeminiBots.LVS.ShouldEvadeOnFoot
+        and GeminiBots.LVS:ShouldEvadeOnFoot(bot) then
+        self:SetState(bot, "evade_vehicle")
     end
 
     -- 3. Выполнение логики текущего состояния
@@ -129,6 +147,8 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
         -- Фоллбэк на патрулирование, если состояние не определено
         self:SetState(bot, "wander")
     end
+
+    if bot.lvsDriving then return end
 
     -- Огонь молика рядом: отходим, стрельбу не прерываем
     if GeminiBots.SWCS_AvoidFire then GeminiBots.SWCS_AvoidFire(bot) end
@@ -141,7 +161,7 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
     -- Крутилка хвх: стоит без пути и не дерется — вертится.
     -- В бою целится как положено, на ходу идет как положено
     if bot.cheater and bot.cheater.spin and not bot.path then
-        local busy = bot.state == "combat" and IsValid(bot.target)
+        local busy = (bot.state == "combat" and IsValid(bot.target)) or bot.state == "repair_vehicle"
         if not busy then
             local cur = bot.desiredViewAngles or bot.ply:EyeAngles()
             bot.desiredViewAngles = Angle(0, math.NormalizeAngle(cur.y + 540 * dt), 0)

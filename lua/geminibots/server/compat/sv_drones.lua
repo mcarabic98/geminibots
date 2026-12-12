@@ -27,6 +27,7 @@ local STEAL_COOLDOWN = 30 -- пауза между угонами
 local HACK_RADIUS = 280 -- ближе этого — можно взламывать
 local HACK_SEEK_DIST = 2500 -- дальше этого — не идем вообще
 local MAINTAIN_INTERVAL = 5 -- сервис дронов (топливо, патроны, друзья)
+local STEAL_TIMEOUT = 30 -- предел времени подхода к выбранному дрону
 
 -- Пулы классов по ролям: берется первый класс, зарегистрированный в DRR
 local ROLE_CLASSES = {
@@ -101,6 +102,7 @@ GeminiBots.Drones = GeminiBots.Drones or {}
 -- ставится самим AI Drones Rewrite на каждый тик стрельбы). Плюс недавний
 -- огонь: между очередями Buffer.Enemy мерцает, и бот выпадал из боя
 function GeminiBots.Drones:IsBusyDrone(dr)
+    if not IsValid(dr) or not dr.IS_DRR then return false end
     if IsValid(dr:GetDriver()) then return true end
     local enemy = dr.Buffer and dr.Buffer.Enemy
     if IsValid(enemy) then return true end
@@ -112,6 +114,7 @@ end
 -- в своем HealthAmount (движковое Health у дрона нулевое), поэтому
 -- Entity:Alive() для дрона всегда «мертв» — сверяемся с самим DRR
 function GeminiBots.Drones:IsAliveDrone(dr)
+    if not IsValid(dr) or not dr.IS_DRR then return false end
     local ok, destroyed = pcall(function() return dr:IsDroneDestroyed() end)
     if ok then return not destroyed end
     return true
@@ -134,6 +137,7 @@ end)
 -- Враждебен ли дрон боту: чужой, целый и занятый. Свободные дроны —
 -- не цели, их боты крадут (см. FindStealTarget)
 function GeminiBots.Drones:IsHostileDrone(bot, dr)
+    if not self:IsAliveDrone(dr) then return false end
     if dr.GeminiBotOwner ~= nil then return false end -- свой бот-сквад
     local ok, destroyed = pcall(function() return dr:IsDroneDestroyed() end)
     if ok and destroyed then return false end
@@ -143,12 +147,14 @@ function GeminiBots.Drones:IsHostileDrone(bot, dr)
     -- За штурвалом игрок: дрон враждебен ровно тогда, когда мы целились
     -- бы в самого пилота (команды, режимы). Свой бот за штурвалом — не враг
     local driver = dr:GetDriver()
+    local mode = GeminiBots.Config.Targeting and GeminiBots.Config.Targeting.Mode or "both"
     if IsValid(driver) then
+        if mode == "npcs" then return false end
         if GeminiBots.GetBot and GeminiBots:GetBot(driver) then return false end
         return GeminiBots.Vision:IsValidTarget(bot, driver)
     end
 
-    return true
+    return mode ~= "players"
 end
 
 -- Дополнить пул кандидатов бота занятыми чужими дронами в радиусе зрения.
@@ -182,6 +188,48 @@ local function DRRReady()
     return DRONES_REWRITE ~= nil
         and istable(DRONES_REWRITE.Modules)
         and scripted_ents.GetStored("dronesrewrite_base") ~= nil
+end
+
+local function Enabled()
+    local cfg = GeminiBots.Config
+    return cfg and cfg.Enabled and cfg.Drones and cfg.Drones.Enabled
+        and not (GeminiBots.MurderActive and GeminiBots.MurderActive()) and DRRReady()
+end
+
+local function CanAct(bot)
+    return Enabled() and IsValid(bot.ply) and bot.ply:Alive()
+        and GeminiBots:GetBot(bot.ply) == bot and not bot.ply:InVehicle()
+        and (bot.state == "idle" or bot.state == "wander" or bot.state == "investigate")
+        and not bot.allyOrder and not IsValid(bot.target) and not IsValid(bot.GeminiDroneEnt)
+end
+
+local function CountManaged()
+    local count = 0
+    for drone in pairs(Managed) do
+        if GeminiBots.Drones:IsAliveDrone(drone) then count = count + 1 end
+    end
+    return count
+end
+
+local function CanHack(bot, drone)
+    if not GeminiBots.Drones:IsAliveDrone(drone) or STEAL_BLACKLIST[drone:GetClass()]
+        or drone.GeminiBotOwner ~= nil or Managed[drone]
+        or GeminiBots.Drones:IsBusyDrone(drone) then return false end
+    if bot.ply:GetPos():DistToSqr(drone:GetPos()) > HACK_RADIUS * HACK_RADIUS then return false end
+    local tr = util.TraceLine({start = bot.ply:EyePos(), endpos = drone:WorldSpaceCenter(), filter = bot.ply})
+    return not tr.Hit or tr.Entity == drone
+        or (IsValid(tr.Entity) and tr.Entity:GetParent() == drone)
+end
+
+function GeminiBots.Drones:CancelActions(bot)
+    bot.GeminiDroneDeploy = nil
+    bot.GeminiDroneSteal = nil
+    if bot.investigateKind == "drone" then
+        GeminiBots.Navigator:Stop(bot)
+        bot.investigateKind = nil
+        bot.investigatePos = nil
+        bot.investigateTime = 0
+    end
 end
 
 local function ClassExists(class)
@@ -297,7 +345,7 @@ local function MaintainDrone(drone)
     pcall(function()
         if drone.ShouldConsumeFuel
             and drone.MaxFuel and drone.GetFuel
-            and drone.GetFuel() < drone.MaxFuel * 0.6 then
+            and drone:GetFuel() < drone.MaxFuel * 0.6 then
             drone:SetFuel(drone.MaxFuel)
         end
     end)
@@ -306,11 +354,11 @@ local function MaintainDrone(drone)
         for _, wep in pairs(drone.ValidWeapons or {}) do
             if IsValid(wep) then
                 if wep.SetPrimaryAmmo and (wep.PrimaryAmmoMax or 0) > 0
-                    and wep.PrimaryAmmo < wep.PrimaryAmmoMax * 0.4 then
+                    and (wep.PrimaryAmmo or 0) < wep.PrimaryAmmoMax * 0.4 then
                     wep:SetPrimaryAmmo(wep.PrimaryAmmoMax)
                 end
                 if wep.SetSecondaryAmmo and (wep.SecondaryAmmoMax or 0) > 0
-                    and wep.SecondaryAmmo < wep.SecondaryAmmoMax * 0.4 then
+                    and (wep.SecondaryAmmo or 0) < wep.SecondaryAmmoMax * 0.4 then
                     wep:SetSecondaryAmmo(wep.SecondaryAmmoMax)
                 end
             end
@@ -357,30 +405,24 @@ local function StartDeploy(bot)
     if not class then return false end
 
     GeminiBots.FSM:SetState(bot, "idle")
-    bot.GeminiDroneDeploy = {
+    local dep = {
         deadline = CurTime() + DEPLOY_TIME,
         class = class,
         role = role,
     }
+    bot.GeminiDroneDeploy = dep
     bot.ply:EmitSound("npc/turret_floor/deploy.wav", 70, 115)
 
     timer.Simple(DEPLOY_TIME, function()
-        local dep = bot.GeminiDroneDeploy
+        if bot.GeminiDroneDeploy ~= dep then return end
         bot.GeminiDroneDeploy = nil
-        if not dep then return end
-        if not IsValid(bot.ply) or not bot.ply:Alive() then return end
-        -- На бота напали или он занят — развертывание сорвано
-        if bot.state == "combat" or bot.state == "flee"
-            or bot.state == "plant" or bot.state == "defuse" then
-            return
-        end
-        if IsValid(bot.GeminiDroneEnt) then return end
-        if not DRRReady() then return end
+        if not CanAct(bot) or CountManaged() >= GeminiBots.Config.Drones.Max then return end
 
         local drone = SpawnDroneForBot(bot, dep.class, dep.role)
         if IsValid(drone) then
             Managed[drone] = bot.ply
             bot.GeminiDroneEnt = drone
+            RefreshFriends()
             GeminiBots.NextDroneAssign = CurTime() + ASSIGN_COOLDOWN
             GeminiBots:Debug("Бот развернул дрона %s (роль: %s)", dep.class, dep.role)
         end
@@ -391,39 +433,28 @@ end
 
 -- Угон: бот подходит и «взламывает» чужой дрон, тот меняет владельца
 local function StartSteal(bot, drone)
+    if not CanHack(bot, drone) then return false end
+    GeminiBots.Drones:CancelActions(bot)
     GeminiBots.FSM:SetState(bot, "idle")
-    bot.GeminiDroneDeploy = {
+    local dep = {
         deadline = CurTime() + HACK_TIME,
         steal = drone,
     }
+    bot.GeminiDroneDeploy = dep
     bot.ply:EmitSound("ambient/machines/keyboard1_clicks.wav", 70, 90)
 
     timer.Simple(HACK_TIME, function()
-        local dep = bot.GeminiDroneDeploy
+        if bot.GeminiDroneDeploy ~= dep then return end
         bot.GeminiDroneDeploy = nil
-        if not dep then return end
-        if not IsValid(bot.ply) or not bot.ply:Alive() then return end
-        if bot.state == "combat" or bot.state == "flee" then return end
-
-        -- Миссия закрыта в любом исходе: сигнал дроны не должен висеть на
-        -- боте, если взлом сорвался (дрон заняли, лимит, убили дрона)
-        if bot.investigateKind == "drone" then
-            bot.investigateKind = nil
-            bot.investigatePos = nil
-        end
+        if not CanAct(bot) or not GeminiBots.Config.Drones.Steal then return end
 
         local drone = dep.steal
-        if not IsValid(drone) or not drone.IS_DRR then return end
-        -- Пилот или AI успели занять дрон, пока мы шли: уходим
-        if GeminiBots.Drones:IsBusyDrone(drone) then return end
-        if Managed[drone] ~= nil then return end -- уже чей-то
+        if not CanHack(bot, drone) then return end
 
         -- Пока шли к дрону, лимит могли исчерпать
         local cfg = GeminiBots.Config
         local max = cfg and cfg.Drones and cfg.Drones.Max or 0
-        local count = 0
-        for _ in pairs(Managed) do count = count + 1 end
-        if count >= max then return end
+        if CountManaged() >= max then return end
 
         local role = RoleFromDrone(drone)
         drone:SetupOwner(bot.ply)
@@ -432,10 +463,42 @@ local function StartSteal(bot, drone)
         GeminiBots.Drones:SyncEngineHealth(drone)
         Managed[drone] = bot.ply
         bot.GeminiDroneEnt = drone
+        RefreshFriends()
         GeminiBots.NextDroneSteal = CurTime() + STEAL_COOLDOWN
 
         GeminiBots:Debug("Бот угнал дрона %s (роль: %s)", drone:GetClass(), role)
     end)
+    return true
+end
+
+-- Called after perception: combat interrupts work, peaceful work holds the bot
+-- still, and an assigned thief is updated even while new thieves are blocked.
+function GeminiBots.Drones:UpdateBot(bot)
+    local dep, mission = bot.GeminiDroneDeploy, bot.GeminiDroneSteal
+    if not dep and not mission then return false end
+    if not CanAct(bot) or ((mission or (dep and dep.steal)) and not GeminiBots.Config.Drones.Steal) then
+        self:CancelActions(bot)
+        return false
+    end
+    if dep then
+        if dep.steal and not CanHack(bot, dep.steal) then
+            self:CancelActions(bot)
+            return false
+        end
+        GeminiBots.Navigator:Stop(bot)
+        bot.buttons, bot.upMove = 0, 0
+        return true
+    end
+    local drone = mission.drone
+    if CurTime() >= mission.deadline or not self:IsAliveDrone(drone)
+        or drone.GeminiBotOwner ~= nil or self:IsBusyDrone(drone) then
+        self:CancelActions(bot)
+        return false
+    end
+    if CanHack(bot, drone) then return StartSteal(bot, drone) end
+    bot.investigatePos, bot.investigateTime, bot.investigateKind = drone:GetPos(), CurTime(), "drone"
+    if bot.state ~= "investigate" then GeminiBots.FSM:SetState(bot, "investigate") end
+    return false
 end
 
 -- Поиск дрона, который можно угнать, поблизости от бота
@@ -460,8 +523,6 @@ local function FindStealTarget(bot)
 end
 
 timer.Create("GeminiBots_Drones_Maintain", MAINTAIN_INTERVAL, 0, function()
-    local cfg = GeminiBots.Config
-    if not cfg or not cfg.Enabled or not cfg.Drones or not cfg.Drones.Enabled then return end
     if not DRRReady() then
         -- Аддон дронов пропал (смена карты): сбрасываем реестр
         for drone in pairs(Managed) do Managed[drone] = nil end
@@ -470,11 +531,10 @@ timer.Create("GeminiBots_Drones_Maintain", MAINTAIN_INTERVAL, 0, function()
 
     -- Чистим протухшее: дрон уничтожен. Ссылки на ушедших хозяев не трогаем —
     -- ими занимается перепривязка ниже
-    for drone in pairs(Managed) do
-        local ok, destroyed = pcall(function() return drone:IsDroneDestroyed() end)
-        if not IsValid(drone) or (ok and destroyed) then
+    for drone, owner in pairs(Managed) do
+        if not GeminiBots.Drones:IsAliveDrone(drone) or drone.Owner ~= owner then
             Managed[drone] = nil
-            drone.GeminiBotOwner = nil
+            if IsValid(drone) then drone.GeminiBotOwner = nil end
         end
     end
 
@@ -485,13 +545,12 @@ timer.Create("GeminiBots_Drones_Maintain", MAINTAIN_INTERVAL, 0, function()
         end
     end
 
-    -- Хозяин-бот ушел с сервера: переписываем дрона на другого, иначе убираем
+    -- Хозяин умер или вышел: переписываем дрона на другого, иначе убираем.
     for drone, owner in pairs(Managed) do
-        if not IsValid(owner) then
+        if not IsValid(owner) or not owner:Alive() or not GeminiBots:GetBot(owner) then
             local newBot
             for _, bot in pairs(GeminiBots:GetAllBots() or {}) do
-                if IsValid(bot.ply) and not IsValid(bot.GeminiDroneEnt)
-                    and (bot.state == "idle" or bot.state == "wander") then
+                if CanAct(bot) and not bot.GeminiDroneDeploy and not bot.GeminiDroneSteal then
                     newBot = bot
                     break
                 end
@@ -506,11 +565,13 @@ timer.Create("GeminiBots_Drones_Maintain", MAINTAIN_INTERVAL, 0, function()
                 SafeRemoveEntity(drone)
                 Managed[drone] = nil
             end
+            local oldBot = GeminiBots:GetBot(owner)
+            if oldBot and oldBot.GeminiDroneEnt == drone then oldBot.GeminiDroneEnt = nil end
         end
     end
 
-    for drone in pairs(Managed) do
-        MaintainDrone(drone)
+    if Enabled() then
+        for drone in pairs(Managed) do MaintainDrone(drone) end
     end
 
     RefreshFriends()
@@ -518,34 +579,21 @@ end)
 
 timer.Create("GeminiBots_Drones_Director", 8, 0, function()
     local cfg = GeminiBots.Config
-    if not cfg or not cfg.Enabled or not cfg.Drones or not cfg.Drones.Enabled then return end
-    if GeminiBots.MurderActive and GeminiBots.MurderActive() then return end
-    if not DRRReady() then return end
+    if not Enabled() then return end
 
     -- Лимит дронов: и развертывание, и угон учитывают общий максимум
-    local count = 0
-    for _ in pairs(Managed) do count = count + 1 end
+    local count = CountManaged()
+    for _, bot in pairs(GeminiBots:GetAllBots() or {}) do
+        if bot.GeminiDroneDeploy then count = count + 1 end
+    end
     if count >= cfg.Drones.Max then return end
 
     -- 1) Угон: среди спокойных ботов ищем того, кому есть что угнать
     if cfg.Drones.Steal and CurTime() >= (GeminiBots.NextDroneSteal or 0) then
-        -- Миссия протухла: вор мертв или втянулся в драку — снимаем сигнал.
-        -- Без этого kind == "drone" висит вечно и блок «один вор за раз»
-        -- запирал весь угон: боты переставали реагировать на свободных дронов
-        for _, b in pairs(GeminiBots:GetAllBots() or {}) do
-            if b.investigateKind == "drone"
-                and (not IsValid(b.ply) or not b.ply:Alive()
-                    or b.state == "combat" or b.state == "flee"
-                    or b.state == "plant" or b.state == "defuse") then
-                b.investigateKind = nil
-                b.investigatePos = nil
-            end
-        end
-
         -- Один «вор» за раз: путь уже назначен — толпу не собираем
         local thiefGoing = false
         for _, b in pairs(GeminiBots:GetAllBots() or {}) do
-            if b.investigateKind == "drone" then
+            if b.GeminiDroneSteal or (b.GeminiDroneDeploy and b.GeminiDroneDeploy.steal) then
                 thiefGoing = true
                 break
             end
@@ -553,39 +601,18 @@ timer.Create("GeminiBots_Drones_Director", 8, 0, function()
 
         if not thiefGoing then
             for _, bot in pairs(GeminiBots:GetAllBots() or {}) do
-                local st = bot.state
-                -- investigate с нашим сигналом — бот в пути или уже подошел.
-                -- Без этого бот доходил до дрона и навечно выпадал из
-                -- кандидатов: wander по прибытии переключает его в
-                -- investigate, а фильтр пускал только idle/wander
-                local headingDrone = st == "investigate" and bot.investigateKind == "drone"
-                if not (IsValid(bot.ply) and bot.ply:Alive()
-                    and (st == "idle" or st == "wander" or headingDrone)
-                    and not IsValid(bot.target)
-                    and not IsValid(bot.GeminiDroneEnt)
-                    and not bot.GeminiDroneDeploy) then
-                    continue
+                if CanAct(bot) and (bot.state == "idle" or bot.state == "wander")
+                    and not bot.GeminiDroneDeploy and not bot.GeminiDroneSteal then
+                    local drone, dist = FindStealTarget(bot)
+                    if drone then
+                        if dist <= HACK_RADIUS and StartSteal(bot, drone) then return end
+                        if math.Rand(0, 1) <= cfg.Drones.StealChance then
+                            bot.GeminiDroneSteal = {drone = drone, deadline = CurTime() + STEAL_TIMEOUT}
+                            GeminiBots.Drones:UpdateBot(bot)
+                            return
+                        end
+                    end
                 end
-
-                local drone, dist = FindStealTarget(bot)
-                if not drone then continue end
-
-                -- Уже у дрона: взламываем без броска — решение идти
-                -- принято еще при назначении
-                if dist <= HACK_RADIUS then
-                    StartSteal(bot, drone)
-                    return
-                end
-                if headingDrone then continue end -- уже в пути, не редизайним
-
-                -- Далеко: шанс решает, отправлять ли вора в путь
-                if math.Rand(0, 1) > cfg.Drones.StealChance then continue end
-
-                bot.investigatePos = drone:GetPos()
-                bot.investigateTime = CurTime()
-                bot.investigateKind = "drone"
-                GeminiBots.FSM:SetState(bot, "wander")
-                return
             end
         end
     end
@@ -595,11 +622,10 @@ timer.Create("GeminiBots_Drones_Director", 8, 0, function()
 
     local candidates = {}
     for _, bot in pairs(GeminiBots:GetAllBots() or {}) do
-        if IsValid(bot.ply) and bot.ply:Alive()
+        if CanAct(bot)
             and (bot.state == "idle" or bot.state == "wander")
-            and not IsValid(bot.target)
-            and not IsValid(bot.GeminiDroneEnt)
             and not bot.GeminiDroneDeploy
+            and not bot.GeminiDroneSteal
             and bot.ply:IsOnGround() then
             table.insert(candidates, bot)
         end
@@ -612,4 +638,9 @@ timer.Create("GeminiBots_Drones_Director", 8, 0, function()
     if StartDeploy(pick) then
         GeminiBots.NextDroneAssign = CurTime() + ASSIGN_COOLDOWN
     end
+end)
+
+hook.Add("PlayerDeath", "GeminiBots_Drones_Cancel", function(ply)
+    local bot = GeminiBots:GetBot(ply)
+    if bot then GeminiBots.Drones:CancelActions(bot) end
 end)

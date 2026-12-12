@@ -14,7 +14,8 @@ local SEND_INTERVAL = 0.1
 local nextSend = 0
 
 -- Порядок ДОЛЖЕН совпадать с STATE_NAMES на клиенте
-local STATE_IDS = { idle = 0, wander = 1, combat = 2, flee = 3, investigate = 4, plant = 5, defuse = 6 }
+local STATE_IDS = { idle = 0, wander = 1, combat = 2, flee = 3, investigate = 4, plant = 5, defuse = 6,
+    enter_vehicle = 7, drive_vehicle = 8, repair_vehicle = 9, evade_vehicle = 10, ally_order = 11 }
 
 -- Тип звука, на который идет бот (поле bot.investigateKind ставят слух-хуки)
 local SND_IDS = { gunfire = 1, steps = 2, decoy = 3, c4 = 4 }
@@ -122,7 +123,7 @@ local function SendESPData(adminPly)
         net.WriteVector(botPly:EyePos())
         net.WriteUInt(math.Clamp(botPly:Health(), 0, 65535), 16)
         net.WriteUInt(math.Clamp(botPly:GetMaxHealth(), 0, 65535), 16)
-        net.WriteUInt(stateId, 3)
+        net.WriteUInt(stateId, 4)
         net.WriteString(targetLabel)
         net.WriteString(wepClass)
         net.WriteUInt(flags, 4)
@@ -132,6 +133,8 @@ local function SendESPData(adminPly)
         net.WriteBool(invPos ~= nil)
         if invPos then net.WriteVector(invPos) end
         net.WriteUInt((bot and bot.cheatId) or 0, 3)
+        net.WriteString(bot and bot.lvsAction or "")
+        net.WriteString(bot and bot.allyOrder and bot.allyOrder.kind or "")
     end
 
     net.Send(adminPly)

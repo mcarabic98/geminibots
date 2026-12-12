@@ -54,9 +54,10 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3597837764
 Local source:
 C:/Users/User/AppData/Local/Temp/gmpublisher/lucide_icons_for_garry_s_mod_3597837764/materials/lucide
 Destination: materials/geminibots/lucide
-Only the following seven PNGs are copied, unchanged, all 256x256 RGBA:
+Only the following eight PNGs are copied, unchanged, all 256x256 RGBA:
 settings.png   (cog/settings)
 crosshair.png  (gun/arsenal)
+car.png        (transport)
 bomb.png       (bomb)
 shield-check.png (shield)
 palette.png    (palette)
@@ -71,6 +72,7 @@ ISC notice and the Feather-derived icon MIT notice. The selected crosshair
 and info icons are explicitly listed in that Feather attribution.
 
 PNG SHA-256:
+car.png c4195b5169385db1ce82bd6533b746cab44c57f9a90ed85db412f10b36ddf202
 settings.png 92525022305a32aa2298500f3e2254dd9d35268ea09a3cfba82d6216eec93005
 crosshair.png cc916dd09fd9687f689ebea7a13f383b3345e660362e775f78eb18a105783ed1
 bomb.png 026109c19fad317dfa5cadf9aa1b3c04b77e0f8163a52be2a56fcee17fbb2470

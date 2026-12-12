@@ -214,6 +214,21 @@ CFG.WallbangEnabled = true
 -- C4 от SWCS: подрывник ставит, остальные ищут и разминируют
 CFG.C4Enabled = true
 
+-- Транспорт LVS; без установленного LVS модуль не активен.
+CFG.LVS = {
+    Team = 1,
+    TeamAllies = true,
+    JoinPlayers = true,
+    Personalities = true,
+    RareChance = 0.04,
+    Enabled = true,
+    SearchRadius = 1800,
+    MaxDrivers = 3,
+    MaxSpeed = 600, -- единицы Source/сек
+    AttackVehicles = true,
+    Repair = true,
+}
+
 -- Реакции на тактику SWCS. Без самого SWCS не работают.
 CFG.SWCS = {
     -- Шанс пойти проверять звук декоя (не на каждый звук)

@@ -51,6 +51,7 @@ function GeminiBots:RegisterBot(ply)
     }
 
     self.Bots[ply] = bot
+    if self.LVS and self.LVS.InitializeBot then self.LVS:InitializeBot(bot) end
 
     if self.AssignBotName and (ply:GetNWString("GeminiBots_CustomNick", "") == "") then
         self:AssignBotName(ply)
@@ -70,6 +71,8 @@ end
 -- Удаление бота из системы
 function GeminiBots:UnregisterBot(ply)
     if self.Bots[ply] then
+        if self.Drones then self.Drones:CancelActions(self.Bots[ply]) end
+        if self.LVS then self.LVS:Release(self.Bots[ply], true) end
         self.Bots[ply] = nil
         self:Debug("Бот удален из системы ИИ: %s", IsValid(ply) and ply:Nick() or "Unknown")
     end
@@ -108,6 +111,12 @@ function GeminiBots:ResetBot(ply)
     end
 
     if bot then
+        if self.Drones then self.Drones:CancelActions(bot) end
+        if self.LVS then self.LVS:Release(bot, true) end
+        bot.lvsEvadeFrom, bot.lvsEscort, bot.lvsEmergencyStop = nil, nil, nil
+        bot.allyOrder = nil
+        bot.lvsEvadeCooldown, bot.lvsNextEscort = 0, 0
+        if self.LVS and self.LVS.InitializeBot then self.LVS:InitializeBot(bot) end
         bot.state = "idle"
         bot.stateData = {}
         bot.target = nil
@@ -206,8 +215,8 @@ hook.Add("PlayerInitialSpawn", "GeminiBots_AutoTeam", function(ply)
             or string.find(curName, "unassign", 1, true)
         if not needTeam then return end
         local best, bestCount = nil, nil
-        for _, tid in ipairs(team.GetAllTeams() or {}) do
-            if tid == 0 then continue end
+        for tid in pairs(team.GetAllTeams() or {}) do
+            if tid == 0 or tid == TEAM_SPECTATOR or tid == TEAM_UNASSIGNED or tid == TEAM_CONNECTING then continue end
             local nm = string.lower(tostring(team.GetName(tid) or ""))
             if nm == "" then continue end
             if string.find(nm, "spect", 1, true) then continue end
@@ -244,11 +253,30 @@ end)
 -- Спавн одного бота: с кастомным ником сразу в движке, чтобы имя
 -- видели все (табы, киллфид, читы) — а не только наш код по NWString.
 -- Не вышло с именем — обычный bot. Возвращает true, если бот заспавнился.
-local function SpawnOneBot(nick)
+local function SpawnOneBot(nick, restored)
     if #player.GetAll() >= game.MaxPlayers() then return false end
-    if nick and nick ~= "" then
-        local ok, bot = pcall(player.CreateNextBot, nick)
-        if ok and IsValid(bot) then return true end
+    if (nick and nick ~= "") or restored then
+        local ok, ply = pcall(player.CreateNextBot, nick or "Bot")
+        if ok and IsValid(ply) then
+            if restored then
+                local bot = GeminiBots:RegisterBot(ply)
+                bot.lvsTeamExplicit = restored.lvsTeamExplicit == true
+                local tid = tonumber(restored.lvsTeam)
+                if tid and tid >= 0 and tid <= 3 and tid == math.floor(tid) then bot.lvsTeamOverride = tid end
+                if GeminiBots.LVS then
+                    if GeminiBots.LVS.Personalities[restored.lvsPersonality] then
+                        bot.lvsPersonality = restored.lvsPersonality
+                    end
+                    GeminiBots.LVS:InitializeBot(bot)
+                end
+            end
+            return true
+        end
+        -- The console fallback is asynchronous and cannot identify the restored player.
+        if restored then
+            GeminiBots:Warn("Не удалось восстановить бота %s через CreateNextBot.", nick or "Bot")
+            return false
+        end
     end
     RunConsoleCommand("bot")
     return true
@@ -325,9 +353,7 @@ concommand.Add("geminibots_kick_all", KickAllBots, nil, "Удалить (кик�
 
 concommand.Add("geminibots_reload", function(ply, cmd, args)
     if IsValid(ply) and not ply:IsSuperAdmin() and not ply:IsAdmin() and not game.SinglePlayer() then return end
-    GeminiBots.Bots = {}
     for _, botPly in ipairs(player.GetBots()) do
-        GeminiBots:RegisterBot(botPly)
         GeminiBots:ResetBot(botPly)
     end
     GeminiBots:Log("Все боты на сервере перезапущены.")
@@ -359,8 +385,12 @@ function GeminiBots:SaveBotsState()
 
     local botList = {}
     for _, botPly in ipairs(bots) do
+        local bot = self:GetBot(botPly)
         table.insert(botList, {
-            nick = botPly:GetNWString("GeminiBots_CustomNick", "")
+            nick = botPly:GetNWString("GeminiBots_CustomNick", ""),
+            lvsTeam = bot and bot.lvsTeamOverride,
+            lvsTeamExplicit = bot and bot.lvsTeamExplicit,
+            lvsPersonality = bot and bot.lvsPersonality
         })
     end
 
@@ -390,20 +420,12 @@ function GeminiBots:RestoreSavedBots()
     if not raw or raw == "" then return end
 
     local data = util.JSONToTable(raw)
-    if not data or not data.bots or #data.bots == 0 then return end
+    if type(data) ~= "table" or type(data.bots) ~= "table" or #data.bots == 0 then return end
 
     -- Снапшот старше 10 минут: это был рестарт сервера, а не смена карты
-    if data.timestamp and (os.time() - data.timestamp > 600) then
+    if tonumber(data.timestamp) and (os.time() - tonumber(data.timestamp) > 600) then
         GeminiBots:Log("Сохраненное состояние ботов устарело (> 10 мин), автовосстановление отменено.")
         return
-    end
-
-    -- Заполняем очередь кастомных имен для восстановления
-    GeminiBots.RestoringBotNames = {}
-    for _, b in ipairs(data.bots) do
-        if b.nick and b.nick ~= "" then
-            table.insert(GeminiBots.RestoringBotNames, b.nick)
-        end
     end
 
     local maxPlayers = game.MaxPlayers()
@@ -419,16 +441,15 @@ function GeminiBots:RestoreSavedBots()
     GeminiBots:Log("Восстановление ботов после смены карты: %d ботов (сохранено было: %d)...", toSpawn, #data.bots)
 
     for i = 1, toSpawn do
+        local saved = data.bots[i]
         timer.Simple(0.05 * (i - 1), function()
-            -- Сохраненный ник отдаем сразу в движок (см. SpawnOneBot),
-            -- в AssignBotName он подхватится сам; очередь — запасной путь
+            if type(saved) ~= "table" then return end
             local nick = nil
             local cv = GetConVar("geminibots_custom_names")
-            if (not cv or cv:GetBool())
-                and GeminiBots.RestoringBotNames and #GeminiBots.RestoringBotNames > 0 then
-                nick = table.remove(GeminiBots.RestoringBotNames, 1)
+            if (not cv or cv:GetBool()) and type(saved.nick) == "string" and saved.nick ~= "" then
+                nick = saved.nick
             end
-            SpawnOneBot(nick)
+            SpawnOneBot(nick, saved)
         end)
     end
 end

@@ -21,6 +21,7 @@ end
 local TABS = {
     { id = "main", ru = "Основные", uk = "Основні", es = "General", pt = "Geral", en = "Main", icon = "cog" },
     { id = "weapons", ru = "Оружие", uk = "Зброя", es = "Armas", pt = "Armas", en = "Weapons", icon = "gun" },
+    { id = "lvs", ru = "Транспорт", uk = "Транспорт", es = "Transporte", pt = "Transporte", en = "Transport", icon = "car" },
     { id = "combat", ru = "Бой и движение", uk = "Бій і рух", es = "Combate", pt = "Combate", en = "Combat", icon = "bomb" },
     { id = "admin", ru = "Админ", uk = "Адмін", es = "Admin", pt = "Admin", en = "Admin", icon = "shield" },
     { id = "menu", ru = "Меню", uk = "Меню", es = "Interfaz", pt = "Interface", en = "Menu", icon = "palette" },

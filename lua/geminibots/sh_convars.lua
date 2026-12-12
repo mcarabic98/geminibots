@@ -82,6 +82,18 @@ local CONVAR_DEFS = {
     { "geminibots_swcs_decoy_chance", "0.40", "Шанс пойти проверять звук декоя SWCS (0-100%)" },
     { "geminibots_swcs_fire_avoid", "1", "Отходить от огня молика/зажигательной SWCS (вкл/выкл)" },
     { "geminibots_swcs_fire_radius", "320", "Дистанция реакции на огонь SWCS (юниты)" },
+    -- Транспорт LVS
+    { "geminibots_lvs_enabled", "1", "Боты управляют транспортом LVS (вкл/выкл)" },
+    { "geminibots_lvs_radius", "1800", "Радиус поиска свободной техники LVS (юниты)" },
+    { "geminibots_lvs_max", "3", "Максимум водителей LVS одновременно (0-16)" },
+    { "geminibots_lvs_speed", "600", "Предельная целевая скорость техники LVS (юниты/сек)" },
+    { "geminibots_lvs_attack", "1", "Атаковать занятую вражескую технику LVS (вкл/выкл)" },
+    { "geminibots_lvs_repair", "1", "Ремонтировать транспорт штатной горелкой LVS (вкл/выкл)" },
+    { "geminibots_lvs_team", "1", "Общая команда LVS: 0 — нейтральная, 1/2 — команды, 3 — против всех" },
+    { "geminibots_lvs_team_allies", "1", "Считать игроков и ботов своей команды LVS союзниками" },
+    { "geminibots_lvs_join_players", "1", "Занимать свободные места в транспорте дружественного экипажа" },
+    { "geminibots_lvs_personalities", "1", "Характеры ботов в транспорте LVS (вкл/выкл)" },
+    { "geminibots_lvs_rare_chance", "0.04", "Общий шанс редкого характера при назначении: камикадзе или джаггернаут (0-1)" },
     -- Передвижение (Movement)
     { "geminibots_bhop_enabled", "1", "Баннихоп ботов на ходу (вкл/выкл)" },
     { "geminibots_bhop_chance", "0.85", "Шанс прыжка на каждое приземление (0-100%)" },
@@ -180,6 +192,19 @@ function GeminiBots:SyncConfigFromConVars()
     cfg.Drones.Maintain = GetConVar("geminibots_drones_maintain"):GetBool()
     cfg.Drones.RoleTypes = GetConVar("geminibots_drones_role_types"):GetBool()
 
+    cfg.LVS = cfg.LVS or {}
+    cfg.LVS.Enabled = GetConVar("geminibots_lvs_enabled"):GetBool()
+    cfg.LVS.SearchRadius = math.Clamp(GetConVar("geminibots_lvs_radius"):GetFloat(), 200, 5000)
+    cfg.LVS.MaxDrivers = math.Clamp(GetConVar("geminibots_lvs_max"):GetInt(), 0, 16)
+    cfg.LVS.MaxSpeed = math.Clamp(GetConVar("geminibots_lvs_speed"):GetFloat(), 100, 1500)
+    cfg.LVS.AttackVehicles = GetConVar("geminibots_lvs_attack"):GetBool()
+    cfg.LVS.Repair = GetConVar("geminibots_lvs_repair"):GetBool()
+    cfg.LVS.Team = math.Clamp(GetConVar("geminibots_lvs_team"):GetInt(), 0, 3)
+    cfg.LVS.TeamAllies = GetConVar("geminibots_lvs_team_allies"):GetBool()
+    cfg.LVS.JoinPlayers = GetConVar("geminibots_lvs_join_players"):GetBool()
+    cfg.LVS.Personalities = GetConVar("geminibots_lvs_personalities"):GetBool()
+    cfg.LVS.RareChance = math.Clamp(GetConVar("geminibots_lvs_rare_chance"):GetFloat(), 0, 1)
+
     cfg.SWCS = cfg.SWCS or {}
     cfg.SWCS.DecoyChance = math.Clamp(GetConVar("geminibots_swcs_decoy_chance"):GetFloat(), 0.0, 1.0)
     cfg.SWCS.FireAvoid = GetConVar("geminibots_swcs_fire_avoid"):GetBool()
@@ -192,7 +217,7 @@ function GeminiBots:SyncConfigFromConVars()
 
     -- Выключенные состояния: строка "flee, investigate" -> множество
     cfg.DisabledStates = {}
-    for name in string.gmatch(string.lower(GetConVar("geminibots_disabled_states"):GetString() or ""), "[a-z_]+") do
+    for name in string.gmatch(string.lower(GetConVar("geminibots_disabled_states"):GetString() or ""), "[a-z][a-z0-9_]*") do
         cfg.DisabledStates[name] = true
     end
 end

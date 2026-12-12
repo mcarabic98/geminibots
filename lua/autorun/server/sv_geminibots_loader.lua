@@ -70,11 +70,12 @@ SafeIncludeClient("geminibots/client/cl_trajectory.lua")
 SafeIncludeClient("geminibots/client/cl_esp.lua")
 SafeIncludeClient("geminibots/client/cl_avatars.lua")
 SafeIncludeClient("geminibots/client/cl_settings.lua")
+SafeIncludeClient("geminibots/client/cl_lvs.lua")
 SafeIncludeClient("geminibots/client/cl_navwarn.lua")
 AddCSLuaFile("autorun/client/cl_geminibots_loader.lua")
 
 local iconFiles = {
-    "settings", "crosshair", "bomb", "shield-check", "palette", "info", "user-round",
+    "settings", "crosshair", "car", "bomb", "shield-check", "palette", "info", "user-round",
 }
 for _, name in ipairs(iconFiles) do
     resource.AddFile("materials/geminibots/lucide/" .. name .. ".png")
@@ -145,5 +146,8 @@ SafeIncludeServer("geminibots/server/compat/sv_hl2mp.lua")
 SafeIncludeServer("geminibots/server/compat/sv_swcs.lua")
 SafeIncludeServer("geminibots/server/compat/sv_c4.lua")
 SafeIncludeServer("geminibots/server/compat/sv_drones.lua")
+SafeIncludeServer("geminibots/server/compat/sv_lvs.lua")
+SafeIncludeServer("geminibots/server/compat/sv_lvs_tactics.lua")
+SafeIncludeServer("geminibots/server/chat/sv_orders.lua")
 
 GeminiBots:Log("Аддон успешно инициализирован (Версия: %s)", GeminiBots.Version)

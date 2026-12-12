@@ -73,6 +73,23 @@ hook.Add("StartCommand", "GeminiBots_StartCommand_Controller", function(ply, cmd
     local dt = FrameTime()
     if dt <= 0 then dt = 0.015 end
 
+    -- Vehicle eye angles are relative to the seat. Keep pedestrian commands
+    -- out of every LVS seat, including bots seated by tools/other addons.
+    local lvs = GeminiBots.LVS
+    if lvs and lvs:BaseOf(ply) then
+        local seat = ply:GetVehicle()
+        local world = bot.lvsDriving and bot.desiredViewAngles
+            or seat:LocalToWorldAngles(Angle(0, 90, 0))
+        bot.currentViewAngles = world
+        local relative = seat:WorldToLocalAngles(world)
+        cmd:SetViewAngles(relative)
+        ply:SetEyeAngles(relative)
+        cmd:ClearMovement()
+        cmd:ClearButtons()
+        if bot.lvsDriving and bot.lvsButtons then cmd:SetButtons(bot.lvsButtons) end
+        return
+    end
+
     -- 1. Сглаживание и установка углов обзора.
     -- cmd:SetViewAngles у ботов движок игнорирует (движение из того же cmd
     -- применяется, а взгляд застывает с респауна — доказано зондом

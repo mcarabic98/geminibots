@@ -76,6 +76,13 @@ local PHRASES = {
         DronesAttackBusy = "Атаковать занятые чужие дроны",
         DronesRoleTypes = "Тип дрона по роли бота (выкл = случайно)",
         DronesMaintain = "Обслуживание: топливо и патроны",
+        LVSHeader = "--- Транспорт LVS ---",
+        LVSRepair = "Ремонтировать транспорт LVS",
+        LVSEnabled = "Боты занимают и водят технику LVS",
+        LVSRadius = "Радиус поиска свободной техники",
+        LVSMax = "Максимум водителей LVS",
+        LVSSpeed = "Целевая скорость (юниты/сек)",
+        LVSAttack = "Атаковать занятую вражескую технику LVS",
 
         -- Секция 3
         HeaderChat = "Чат и реакции ботов",
@@ -218,6 +225,13 @@ local PHRASES = {
         C4Enabled = "Bots plant and defuse C4 (needs SWCS)",
         DronesHeader = "--- Drones Rewrite drones ---",
         DronesEnabled = "Bots deploy and hijack drones (needs Drones Rewrite)",
+        LVSHeader = "--- LVS vehicles ---",
+        LVSRepair = "Repair LVS vehicles",
+        LVSEnabled = "Bots enter and drive LVS vehicles",
+        LVSRadius = "Unoccupied vehicle search radius",
+        LVSMax = "Maximum LVS drivers",
+        LVSSpeed = "Target speed (units/sec)",
+        LVSAttack = "Attack occupied hostile LVS vehicles",
         DronesMax = "Max drones per bots",
         DronesChance = "Drone deploy chance",
         DronesSteal = "Allow stealing foreign drones",
@@ -368,6 +382,13 @@ local PHRASES = {
         WPackMissing = "немає на сервері",
         C4Enabled = "Боти ставлять і розміновують C4 (потрібен SWCS)",
         DronesHeader = "--- Дрони Drones Rewrite ---",
+        LVSHeader = "--- Транспорт LVS ---",
+        LVSRepair = "Ремонтувати транспорт LVS",
+        LVSEnabled = "Боти займають і водять техніку LVS",
+        LVSRadius = "Радіус пошуку вільної техніки",
+        LVSMax = "Максимум водіїв LVS",
+        LVSSpeed = "Цільова швидкість (юніти/с)",
+        LVSAttack = "Атакувати зайняту ворожу техніку LVS",
         DronesEnabled = "Боти розгортають і викрадають дронів (потрібен Drones Rewrite)",
         DronesMax = "Максимум дронів у ботів",
         DronesChance = "Шанс розгорнути дрона",
@@ -519,6 +540,13 @@ local PHRASES = {
         WPackMissing = "no está en el servidor",
         C4Enabled = "Los bots colocan y desactivan C4 (requiere SWCS)",
         DronesHeader = "--- Drones de Drones Rewrite ---",
+        LVSHeader = "--- Vehículos LVS ---",
+        LVSRepair = "Reparar vehículos LVS",
+        LVSEnabled = "Los bots conducen vehículos LVS libres",
+        LVSRadius = "Radio de búsqueda de vehículos libres",
+        LVSMax = "Máximo de conductores LVS",
+        LVSSpeed = "Velocidad objetivo (unidades/s)",
+        LVSAttack = "Atacar vehículos LVS enemigos ocupados",
         DronesEnabled = "Los bots despliegan y secuestran drones (requiere Drones Rewrite)",
         DronesMax = "Máximo de drones de los bots",
         DronesChance = "Probabilidad de desplegar un dron",
@@ -670,6 +698,13 @@ local PHRASES = {
         WPackMissing = "não está no servidor",
         C4Enabled = "Bots plantam e desarmam C4 (precisa do SWCS)",
         DronesHeader = "--- Drones do Drones Rewrite ---",
+        LVSHeader = "--- Veículos LVS ---",
+        LVSRepair = "Reparar veículos LVS",
+        LVSEnabled = "Bots dirigem veículos LVS livres",
+        LVSRadius = "Raio de busca de veículos livres",
+        LVSMax = "Máximo de motoristas LVS",
+        LVSSpeed = "Velocidade desejada (unidades/s)",
+        LVSAttack = "Atacar veículos LVS inimigos ocupados",
         DronesEnabled = "Bots implantam e sequestram drones (precisa do Drones Rewrite)",
         DronesMax = "Máximo de drones dos bots",
         DronesChance = "Chance de implantar um drone",
@@ -778,7 +813,7 @@ GeminiBots.MENU_LANGS = { "ru", "uk", "es", "pt", "en" }
 
 local function T(key)
     local langTable = PHRASES[GeminiBots.GetMenuLang()] or PHRASES.en or PHRASES.ru
-    return langTable[key] or key
+    return langTable[key] or PHRASES.en[key] or key
 end
 
 -- Строка по языку меню: t = { ru = "..", uk = "..", es = "..", pt = "..", en = ".." }.
@@ -894,6 +929,19 @@ local function BuildSettingsMenu(panel, tab, opts)
         end
     end
     end -- weapons: экипировка
+
+    if tab == "lvs" then
+        panel:Help(T("LVSHeader"))
+        local installed = LVS ~= nil and scripted_ents.GetStored("lvs_base") ~= nil
+        panel:Help("LVS Framework · " .. T(installed and "DronesInstalled" or "DronesMissing"))
+        panel:CheckBox(T("LVSEnabled"), "geminibots_lvs_enabled")
+        panel:NumSlider(T("LVSRadius"), "geminibots_lvs_radius", 200, 5000, 0)
+        panel:NumSlider(T("LVSMax"), "geminibots_lvs_max", 0, 16, 0)
+        panel:NumSlider(T("LVSSpeed"), "geminibots_lvs_speed", 100, 1500, 0)
+        panel:CheckBox(T("LVSAttack"), "geminibots_lvs_attack")
+        panel:CheckBox(T("LVSRepair"), "geminibots_lvs_repair")
+        if GeminiBots.BuildLVSPolicyControls then GeminiBots.BuildLVSPolicyControls(panel) end
+    end
 
     ----------------------------------------------------------------------------
     -- Вкладка "Основные": чат и текстовые паки (.txt)

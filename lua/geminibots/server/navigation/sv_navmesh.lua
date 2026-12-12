@@ -236,7 +236,7 @@ function GeminiBots.Nav:GetHuntPos(bot)
     local enemies = {}
     if mode ~= "npcs" then
         for _, ply in ipairs(GeminiBots:AllPlayersCached()) do
-            if ply ~= bot.ply and ply:Alive()
+            if IsValid(ply) and ply ~= bot.ply and ply:Alive()
                 and GeminiBots.Vision:IsValidTarget(bot, ply)
                 and GeminiBots.Vision:CanTargetClass(bot, ply) then
                 table.insert(enemies, ply)

@@ -42,9 +42,8 @@ for %%D in (C D E F G H) do (
 )
 
 echo [GeminiBots] ERROR: GarrysMod install not found.
-echo [GeminiBots] Set GEMINIBOTS_GMOD_ADDON env var to your addons folder, e.g.
+echo [GeminiBots] Set GEMINIBOTS_GMOD_ADDON env var to your geminibots addon folder, e.g.
 echo [GeminiBots]   setx GEMINIBOTS_GMOD_ADDON "D:\SteamLibrary\steamapps\common\GarrysMod\garrysmod\addons\geminibots"
-pause
 exit /b 1
 
 rem %1 = steam library root (folder containing steamapps)
@@ -61,15 +60,5 @@ exit /b 0
 echo [GeminiBots] SRC: "%SRC%"
 echo [GeminiBots] DST: "%DST%"
 
-if not exist "%DST%" mkdir "%DST%"
-
-robocopy "%SRC%" "%DST%" /MIR /XD .git .vscode .github __pycache__ tools /XF Thumbs.db desktop.ini *.tmp sync_to_gmod.bat
-
-rem robocopy codes 0-7 = success, 8+ = error
-if %ERRORLEVEL% LSS 8 (
-    echo [GeminiBots] Done, addon synced.
-) else (
-    echo [GeminiBots] ERROR robocopy code: %ERRORLEVEL%
-)
-
-pause
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0deploy_files.ps1" -Source "%SRC%" -Destination "%DST%"
+exit /b %ERRORLEVEL%

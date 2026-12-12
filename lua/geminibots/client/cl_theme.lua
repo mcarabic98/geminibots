@@ -515,6 +515,7 @@ end
 
 -- Слайдеры-шансы: показываем процентами, храним дробью
 T.PctConVars = {
+    ["geminibots_lvs_rare_chance"] = true,
     ["geminibots_menu_scale"] = true,
     ["geminibots_chat_kill_chance"] = true,
     ["geminibots_chat_death_chance"] = true,
@@ -527,6 +528,12 @@ T.PctConVars = {
 
 -- Английские описания для тултипов в EN-режиме
 GeminiBots.ConVarDescsEN = {
+    ["geminibots_lvs_enabled"] = "Bots operate unoccupied LVS vehicles",
+    ["geminibots_lvs_repair"] = "Repair stopped LVS vehicles using the repair torch",
+    ["geminibots_lvs_radius"] = "Search radius for unoccupied vehicles (200-5000 Source units)",
+    ["geminibots_lvs_max"] = "Maximum drivers, including bots approaching vehicles (0-16; 0 prevents new drivers)",
+    ["geminibots_lvs_speed"] = "Target speed in Source units per second; reduced near obstacles and on turns",
+    ["geminibots_lvs_attack"] = "Allow attacking hostile occupied or AI-controlled LVS vehicles",
     ["geminibots_enabled"] = "Enable GeminiBots bot AI (on/off)",
     ["geminibots_custom_names"] = "Unique custom nicknames for bots (on/off)",
     ["geminibots_preserve_bots"] = "Restore bots on map change (on/off)",

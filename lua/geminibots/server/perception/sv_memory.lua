@@ -115,7 +115,8 @@ hook.Add("EntityTakeDamage", "GeminiBots_Memory_OnTakeDamage", function(target, 
             end
 
             -- Переключаем в боевое состояние
-            if GeminiBots.FSM and GeminiBots.FSM.SetState then
+            if not bot.lvsDriving and bot.state ~= "evade_vehicle" and bot.state ~= "flee"
+                and GeminiBots.FSM and GeminiBots.FSM.SetState then
                 GeminiBots.FSM:SetState(bot, "combat")
             end
         end
