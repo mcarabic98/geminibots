@@ -20,6 +20,11 @@ local CONVAR_DEFS = {
     { "geminibots_preserve_bots", "1", "Сохранять и восстанавливать ботов при смене карты (вкл/выкл)" },
     { "geminibots_debug", "0", "Режим отладки ботов в консоли (вкл/выкл)" },
     { "geminibots_debug_draw", "0", "Отрисовка отладки в мире (траектории гранат, пути) (вкл/выкл)" },
+    { "geminibots_debug_states", "0", "Отдельный журнал переходов состояний" },
+    { "geminibots_debug_targets", "0", "Журнал выбора боевых целей" },
+    { "geminibots_debug_spawning", "0", "Журнал спавна и причин отказа" },
+    { "geminibots_debug_bot", "", "Фильтр отладки по части ника бота; пусто = все" },
+    { "geminibots_attack_vehicles_onfoot", "1", "Пешие боты атакуют занятый вражеский транспорт" },
 
     -- Внешность (Appearance)
     { "geminibots_appearance_enabled", "1", "Случайная внешность ботов при спавне (вкл/выкл)" },
@@ -82,6 +87,16 @@ local CONVAR_DEFS = {
     { "geminibots_swcs_decoy_chance", "0.40", "Шанс пойти проверять звук декоя SWCS (0-100%)" },
     { "geminibots_swcs_fire_avoid", "1", "Отходить от огня молика/зажигательной SWCS (вкл/выкл)" },
     { "geminibots_swcs_fire_radius", "320", "Дистанция реакции на огонь SWCS (юниты)" },
+    -- Спавн предметов и транспорта (Sandbox)
+    { "geminibots_spawn_entities", "1", "Боты спавнят расходники по потребности (Sandbox)" },
+    { "geminibots_spawn_vehicles", "1", "Боты спавнят стандартный и сторонний транспорт (Sandbox)" },
+    { "geminibots_spawn_entity_interval", "30", "Пауза между спавнами предметов одного бота (секунды)" },
+    { "geminibots_spawn_vehicle_interval", "120", "Пауза между попытками спавна транспорта бота (секунды)" },
+    { "geminibots_spawn_entity_max", "20", "Общий лимит предметов, созданных ботами" },
+    { "geminibots_spawn_vehicle_max", "3", "Общий лимит транспорта, созданного ботами" },
+    { "geminibots_spawn_vehicle_chance", "0.25", "Шанс спавна транспорта за попытку (0-1)" },
+    { "geminibots_spawn_entity_pool", "", "Дополнительные классы энтити через запятую (из меню спавна)" },
+    { "geminibots_spawn_vehicle_pool", "", "ID транспорта из Vehicles или классы SENT через запятую; пусто = авто" },
     -- Транспорт LVS
     { "geminibots_lvs_enabled", "1", "Боты управляют транспортом LVS (вкл/выкл)" },
     { "geminibots_lvs_radius", "1800", "Радиус поиска свободной техники LVS (юниты)" },

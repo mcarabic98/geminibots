@@ -10,6 +10,7 @@ GeminiBots.Loadout.Pool = GeminiBots.Loadout.Pool or {}
 GeminiBots.Loadout.Active = GeminiBots.Loadout.Active or {}
 -- Классы, давшие ошибку при выдаче ботам (сессия). Повторно не выдаются.
 GeminiBots.Loadout.Broken = GeminiBots.Loadout.Broken or {}
+GeminiBots.Loadout.GiveWarnings = GeminiBots.Loadout.GiveWarnings or {}
 
 local DATA_DIR = "geminibots"
 local WEAPONS_FILE = DATA_DIR .. "/weapons.txt"
@@ -261,6 +262,9 @@ end
 -- помечает класс как сломанный и подчищает недосозданный ствол
 function GeminiBots.Loadout:SafeGive(ply, wepClass)
     if not IsValid(ply) or not wepClass or wepClass == "" then return nil end
+    -- Give может вернуть NULL, когда экземпляр уже находится у игрока.
+    local owned = ply:GetWeapon(wepClass)
+    if IsValid(owned) then return owned end
     if self.Broken[wepClass] then return nil end
     if not self:IsWeaponCompatible(wepClass) then
         GeminiBots:Debug("Пропуск несовместимого с ботами оружия: %s", wepClass)
@@ -283,9 +287,15 @@ function GeminiBots.Loadout:SafeGive(ply, wepClass)
         return nil
     end
 
+    if not IsValid(result) then result = ply:GetWeapon(wepClass) end
     if not IsValid(result) then
-        self.Broken[wepClass] = true
-        GeminiBots:Warn("Оружие %s не выдалось ботам (невалидный энтити), пропуск.", wepClass)
+        -- NULL сам по себе не доказывает поломку SWEP: выдачу могли
+        -- временно отклонить hooks/лимиты. Не отравляем общий пул ботов.
+        local now = CurTime()
+        if now >= (self.GiveWarnings[wepClass] or 0) then
+            self.GiveWarnings[wepClass] = now + 30
+            GeminiBots:Warn("Оружие %s не выдалось (невалидный энтити); класс остаётся в пуле для следующей попытки.", wepClass)
+        end
         return nil
     end
 
@@ -858,8 +868,22 @@ function GeminiBots.Loadout:EquipBot(ply)
 
     local givenWeapons = {}
 
+    local attempted = {}
+    -- Неудачную выдачу заменяем другим разрешённым классом той же роли,
+    -- затем любым оставшимся классом. Каждый класс пробуем не более раза.
+    local function AddReplacement(failedClass)
+        local replacement
+        for _, class in ipairs(available) do
+            if not attempted[class] and not table.HasValue(picks, class) then
+                replacement = replacement or class
+                if RoleOf(class) == RoleOf(failedClass) then replacement = class break end
+            end
+        end
+        if replacement then picks[#picks + 1] = replacement end
+    end
     for _, wepClass in ipairs(picks) do
         if not wepClass then break end
+        attempted[wepClass] = true
         local wep = self:SafeGive(ply, wepClass)
 
         if IsValid(wep) then
@@ -889,7 +913,10 @@ function GeminiBots.Loadout:EquipBot(ply)
                 GeminiBots:Warn("Оружие %s сломано для ботов (настройка патронов), пропуск.", wepClass)
                 if IsValid(wep) then wep:Remove() end
                 table.remove(givenWeapons)
+                AddReplacement(wepClass)
             end
+        else
+            AddReplacement(wepClass)
         end
     end
 

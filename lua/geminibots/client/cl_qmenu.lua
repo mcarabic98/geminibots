@@ -893,13 +893,9 @@ local function BuildSettingsMenu(panel, tab, opts)
         end },
     })
 
-    panel:CheckBox(T("C4Enabled"), "geminibots_c4_enabled")
+    end -- weapons
 
-    -- Дроны Drones Rewrite: развертывание, угон и бой с занятыми
-    local drrFound = DRONES_REWRITE ~= nil
-        and scripted_ents.GetStored("dronesrewrite_base") ~= nil
-    panel:Help("Drones Rewrite · "
-        .. (drrFound and T("DronesInstalled") or T("DronesMissing")))
+    if tab == "lvs" then
     panel:Help(T("DronesHeader"))
     panel:CheckBox(T("DronesEnabled"), "geminibots_drones_enabled")
     panel:NumSlider(T("DronesMax"), "geminibots_drones_max", 0, 10, 0)
@@ -909,16 +905,23 @@ local function BuildSettingsMenu(panel, tab, opts)
     panel:CheckBox(T("DronesAttackBusy"), "geminibots_drones_attack_busy")
     panel:CheckBox(T("DronesRoleTypes"), "geminibots_drones_role_types")
     panel:CheckBox(T("DronesMaintain"), "geminibots_drones_maintain")
-
-    -- Адаптеры оружейных паков: детект + вкл/выкл тактики пака
-    panel:Help(T("WPackHeader"))
-    if #GeminiBots.CachedAdapters == 0 then
-        net.Start("GeminiBots_RequestWeaponAdapters")
-        net.SendToServer()
     end
-    for _, ad in ipairs(GeminiBots.CachedAdapters) do
+
+    if tab == "addons" then
+    local refresh = panel:Button(GeminiBots.LangStr{ru="Обновить список с сервера",uk="Оновити список із сервера",es="Actualizar desde el servidor",pt="Atualizar do servidor",en="Refresh from server"})
+    refresh.DoClick = function() net.Start("GeminiBots_RequestAddons") net.SendToServer() end
+    if not GeminiBots.CachedAddons then refresh.DoClick() end
+    panel:Help(GeminiBots.LangStr{ru="Установлено на сервере / состояние интеграции",uk="Встановлено на сервері / стан інтеграції",es="Instalación e integración del servidor",pt="Instalação e integração do servidor",en="Server installation / integration status"})
+    for _, ad in ipairs(GeminiBots.CachedAddons or {}) do
         local entry = ad
-        local label = entry.title .. " [" .. (entry.detected and T("WPackFound") or T("WPackMissing")) .. "]"
+        local enabled = entry.active
+        if entry.convar and GetConVar(entry.convar) then enabled = entry.detected and GetConVar(entry.convar):GetBool() end
+        local label = entry.title .. " [" .. (entry.detected and T("WPackFound") or T("WPackMissing")) .. "] · " .. GeminiBots.LangStr(enabled and {ru="включено",uk="увімкнено",es="activado",pt="ativado",en="enabled"} or {ru="выключено",uk="вимкнено",es="desactivado",pt="desativado",en="disabled"})
+        if entry.convar then
+            panel:CheckBox(label,entry.convar)
+        elseif not entry.id then
+            panel:Help(label)
+        else
         local chk = panel:CheckBox(label)
         chk:SetValue(entry.active == true and 1 or 0)
         chk.OnChange = function(self, val)
@@ -926,14 +929,27 @@ local function BuildSettingsMenu(panel, tab, opts)
             net.WriteString(entry.id)
             net.WriteBool(val)
             net.SendToServer()
+            GeminiBots.CachedAddons = nil
+        end
         end
     end
-    end -- weapons: экипировка
+    end
 
+    if tab == "spawning" then
+        local function SL(text) return GeminiBots.LangStr(text) end
+        local catalog = panel:Button(SL({ru="Открыть каталог энтити",uk="Відкрити каталог ентіті",es="Abrir catálogo de entidades",pt="Abrir catálogo de entidades",en="Open entity catalog"}))
+        catalog.DoClick = function() RunConsoleCommand("geminibots_entities_menu") end
+        panel:Help(SL({ru="Спавн предметов и транспорта (Sandbox)", uk="Спавн предметів і транспорту (Sandbox)", en="Item and vehicle spawning (Sandbox)", es="Aparición de objetos y vehículos (Sandbox)", pt="Criação de itens e veículos (Sandbox)"}))
+        panel:CheckBox(SL({ru="Спавнить аптечки, броню и патроны по потребности", uk="Спавнити аптечки, броню й набої за потреби", en="Spawn health, armor and ammo when needed", es="Crear salud, armadura y munición según necesidad", pt="Criar vida, armadura e munição quando necessário"}), "geminibots_spawn_entities")
+        panel:CheckBox(SL({ru="Спавнить стандартный и сторонний транспорт", uk="Спавнити стандартний і сторонній транспорт", en="Spawn vanilla and addon vehicles", es="Crear vehículos estándar y de addons", pt="Criar veículos padrão e de addons"}), "geminibots_spawn_vehicles")
+        panel:NumSlider(SL({ru="Пауза спавна предметов (сек.)", uk="Пауза спавну предметів (сек.)", en="Item spawn interval (seconds)", es="Intervalo de objetos (segundos)", pt="Intervalo de itens (segundos)"}), "geminibots_spawn_entity_interval", 5, 600, 0)
+        panel:NumSlider(SL({ru="Пауза спавна транспорта (сек.)", uk="Пауза спавну транспорту (сек.)", en="Vehicle spawn interval (seconds)", es="Intervalo de vehículos (segundos)", pt="Intervalo de veículos (segundos)"}), "geminibots_spawn_vehicle_interval", 20, 1800, 0)
+        panel:NumSlider(SL({ru="Общий лимит предметов", uk="Загальний ліміт предметів", en="Global item limit", es="Límite global de objetos", pt="Limite global de itens"}), "geminibots_spawn_entity_max", 0, 100, 0)
+        panel:NumSlider(SL({ru="Общий лимит транспорта", uk="Загальний ліміт транспорту", en="Global vehicle limit", es="Límite global de vehículos", pt="Limite global de veículos"}), "geminibots_spawn_vehicle_max", 0, 16, 0)
+        panel:NumSlider(SL({ru="Шанс спавна транспорта", uk="Шанс спавну транспорту", en="Vehicle spawn chance", es="Probabilidad de crear vehículos", pt="Chance de criar veículos"}), "geminibots_spawn_vehicle_chance", 0, 1, 2)
+    end
     if tab == "lvs" then
         panel:Help(T("LVSHeader"))
-        local installed = LVS ~= nil and scripted_ents.GetStored("lvs_base") ~= nil
-        panel:Help("LVS Framework · " .. T(installed and "DronesInstalled" or "DronesMissing"))
         panel:CheckBox(T("LVSEnabled"), "geminibots_lvs_enabled")
         panel:NumSlider(T("LVSRadius"), "geminibots_lvs_radius", 200, 5000, 0)
         panel:NumSlider(T("LVSMax"), "geminibots_lvs_max", 0, 16, 0)
@@ -946,7 +962,7 @@ local function BuildSettingsMenu(panel, tab, opts)
     ----------------------------------------------------------------------------
     -- Вкладка "Основные": чат и текстовые паки (.txt)
     ----------------------------------------------------------------------------
-    if tab == "main" then
+    if tab == "chat" then
     panel:Help("\n=== " .. T("HeaderChat") .. " ===")
     panel:CheckBox(T("ChatEnabled"), "geminibots_chat_enabled")
     panel:CheckBox(T("SmartContext"), "geminibots_chat_smart_context")
@@ -954,7 +970,6 @@ local function BuildSettingsMenu(panel, tab, opts)
     panel:NumSlider(T("ChatDeathChance"), "geminibots_chat_death_chance", 0.0, 1.0, 2)
     panel:NumSlider(T("ChatComebackChance"), "geminibots_chat_comeback_chance", 0.0, 1.0, 2)
     panel:NumSlider(T("ChatTauntChance"), "geminibots_chat_taunt_chance", 0.0, 1.0, 2)
-    panel:CheckBox(T("FileLog"), "geminibots_file_log")
 
     panel:Help(T("PacksHeader"))
     panel:Help(T("PacksHelp"))
@@ -1021,6 +1036,8 @@ local function BuildSettingsMenu(panel, tab, opts)
     panel:NumSlider(T("CombatMaxDist"), "geminibots_combat_max_dist", 600, 2500, 0)
     panel:NumSlider(T("FleeHealth"), "geminibots_flee_health", 0.0, 0.6, 2)
     panel:CheckBox(T("Wallbang"), "geminibots_wallbang")
+    panel:CheckBox(GeminiBots.LangStr{ru="Пешие боты атакуют вражеский транспорт",uk="Піші боти атакують ворожий транспорт",es="Bots a pie atacan vehículos enemigos",pt="Bots a pé atacam veículos inimigos",en="Infantry attacks enemy vehicles"}, "geminibots_attack_vehicles_onfoot")
+    panel:CheckBox(T("C4Enabled"), "geminibots_c4_enabled")
 
     panel:Help("\n=== " .. T("HeaderSWCS") .. " ===")
     panel:Help(T("SWCSHelp"))
@@ -1148,6 +1165,8 @@ local function BuildSettingsMenu(panel, tab, opts)
     panel:Help(T("BotNickHelp"))
     txtBotNick = panel:TextEntry(T("BotNickHelp"))
 
+    end -- admin
+    if tab == "debug" then
     panel:Help(T("ESPHelp"))
     local chkESP = panel:CheckBox(T("ESPEnabled"))
     chkESP:SetValue(GeminiBots.ESPEnabled and 1 or 0)
@@ -1169,6 +1188,19 @@ local function BuildSettingsMenu(panel, tab, opts)
     panel:Help("\n=== " .. T("HeaderDebug") .. " ===")
     panel:CheckBox(T("Debug"), "geminibots_debug")
     panel:CheckBox(T("DebugDraw"), "geminibots_debug_draw")
+    panel:CheckBox(T("FileLog"), "geminibots_file_log")
+    panel:CheckBox(GeminiBots.LangStr{ru="Журнал переходов состояний",uk="Журнал переходів станів",es="Registro de estados",pt="Registro de estados",en="Log state changes"},"geminibots_debug_states")
+    panel:CheckBox(GeminiBots.LangStr{ru="Журнал выбора целей",uk="Журнал вибору цілей",es="Registro de objetivos",pt="Registro de alvos",en="Log target selection"},"geminibots_debug_targets")
+    panel:CheckBox(GeminiBots.LangStr{ru="Журнал спавна и отказов",uk="Журнал спавну та відмов",es="Registro de creación y rechazos",pt="Registro de criação e recusas",en="Log spawns and rejections"},"geminibots_debug_spawning")
+    local filter = panel:TextEntry(GeminiBots.LangStr{ru="Фильтр по нику (пусто = все)",uk="Фільтр за ніком (порожньо = усі)",es="Filtro por nombre (vacío = todos)",pt="Filtro por nome (vazio = todos)",en="Name filter (empty = all)"})
+    local filterCV = GetConVar("geminibots_debug_bot")
+    filter:SetValue(filterCV and filterCV:GetString() or "")
+    local apply = panel:Button(GeminiBots.LangStr{ru="Применить фильтр",uk="Застосувати фільтр",es="Aplicar filtro",pt="Aplicar filtro",en="Apply filter"})
+    apply.DoClick = function() GeminiBots.Theme.WriteConVar("geminibots_debug_bot", filter:GetValue()) end
+    GeminiBots.Theme.ButtonGrid(panel, {
+        {label=GeminiBots.LangStr{ru="Диагностика прицела",uk="Діагностика прицілу",es="Diagnóstico de puntería",pt="Diagnóstico de mira",en="Aim diagnostics"}, fn=function() RunConsoleCommand("geminibots_bot_aim",GetConVar("geminibots_debug_bot"):GetString()) end},
+        {label=T("BtnBotInfo"),fn=function() RunConsoleCommand("geminibots_bot_info",GetConVar("geminibots_debug_bot"):GetString()) end},
+    })
 
     panel:Help("\n=== " .. T("HeaderStates") .. " ===")
     panel:Help(T("StatesHelp"))
@@ -1210,9 +1242,24 @@ end)
 -- Прием списка адаптеров оружейных паков и обновление UI
 net.Receive("GeminiBots_ReceiveWeaponAdapters", function()
     GeminiBots.CachedAdapters = net.ReadTable()
+    if GeminiBots.CachedAddons then
+        for _, entry in ipairs(GeminiBots.CachedAddons) do
+            for _, adapter in ipairs(GeminiBots.CachedAdapters) do
+                if entry.id == adapter.id and entry.id then
+                    entry.active = adapter.detected and adapter.active
+                    entry.detected = adapter.detected
+                end
+            end
+        end
+    end
     if IsValid(currentSettingsPanel) and not currentSettingsPanel.GeminiIsMenuTab then
         BuildSettingsMenu(currentSettingsPanel, currentTab, currentOpts)
     end
+end)
+
+net.Receive("GeminiBots_Addons", function()
+    GeminiBots.CachedAddons = net.ReadTable()
+    if currentTab == "addons" and IsValid(currentSettingsPanel) then BuildSettingsMenu(currentSettingsPanel, currentTab, currentOpts) end
 end)
 
 -- Прием списка состояний FSM и обновление UI

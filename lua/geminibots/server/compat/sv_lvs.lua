@@ -176,6 +176,8 @@ end
 
 function M:IsHostile(bot, veh)
     if not Enabled() or not Config().AttackVehicles or not self:IsAlive(veh) then return false end
+    local infantry = GetConVar and GetConVar("geminibots_attack_vehicles_onfoot")
+    if infantry and not infantry:GetBool() and not bot.ply:InVehicle() then return false end
     if veh == bot.lvsVehicle or veh == self:BaseOf(bot.ply) then return false end
     local duel = GeminiBots.Duels and GeminiBots.Duels[bot.ply]
     if duel and veh ~= self:BaseOf(duel.enemy) then return false end

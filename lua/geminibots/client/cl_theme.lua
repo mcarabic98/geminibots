@@ -868,6 +868,7 @@ function T.SectionHeader(parent, text)
     l.GeminiAX = TEXT_ALIGN_LEFT
     l.GeminiX = 0
     l.GeminiColor = T.Colors.text
+    l.GeminiSearchText = text
     return l
 end
 
@@ -960,6 +961,7 @@ function T.MutedLabel(parent, text)
     l:SetTextColor(T.Colors.muted)
     l:SetWrap(true)
     l:SetAutoStretchVertical(true)
+    l.GeminiSearchText = tostring(text or "")
     return l
 end
 
@@ -979,6 +981,7 @@ function T.ToggleRow(parent, label, convarName)
     row:SetText("")
     row.state = false
     row.convar = convarName
+    row.GeminiSearchText = label .. " " .. tostring(convarName or "")
     row.hover = 0
     row.knob = 0
 
@@ -1067,6 +1070,7 @@ function T.SliderRow(parent, label, convarName, min, max, decimals)
     row:Dock(TOP)
     row:DockMargin(0, 0, 0, 6)
     row:SetTall(T.SZ(52))
+    row.GeminiSearchText = label .. " " .. tostring(convarName or "")
     -- Плоская строка без карточки: только тонкий разделитель снизу
     row.Paint = function(_, w, h)
         surface.SetDrawColor(T.Colors.border)
@@ -1244,6 +1248,7 @@ function T.AccentButton(parent, label)
     b:SetText("")
     b.hover = 0
     b.btnLabel = label
+    b.GeminiSearchText = tostring(label or "")
     b.btnFont = "GeminiText"
     -- Outlined: белая скругленная рамка поверх (активный выбор темы)
     function b:Paint(w, h)
@@ -1273,6 +1278,15 @@ function T.AccentButton(parent, label)
     return b
 end
 
+-- string.lower в Lua 5.1 не меняет регистр букв UTF-8.
+function T.SearchLower(text)
+    text = string.lower(tostring(text or ""))
+    local upper = {"А","Б","В","Г","Д","Е","Ё","Ж","З","И","Й","К","Л","М","Н","О","П","Р","С","Т","У","Ф","Х","Ц","Ч","Ш","Щ","Ъ","Ы","Ь","Э","Ю","Я","І","Ї","Є","Ґ","Á","À","Â","Ã","É","Ê","Í","Ó","Ô","Õ","Ú","Ü","Ñ","Ç"}
+    local lower = {"а","б","в","г","д","е","ё","ж","з","и","й","к","л","м","н","о","п","р","с","т","у","ф","х","ц","ч","ш","щ","ъ","ы","ь","э","ю","я","і","ї","є","ґ","á","à","â","ã","é","ê","í","ó","ô","õ","ú","ü","ñ","ç"}
+    for i, letter in ipairs(upper) do text = string.gsub(text, letter, lower[i]) end
+    return text
+end
+
 -- Темное поле ввода
 function T.StyleTextEntry(entry)
     entry:SetTextColor(T.Colors.text)
@@ -1286,29 +1300,44 @@ function T.StyleTextEntry(entry)
     end
 end
 
--- Шапка комбобокса темная, текст рисуем поверх штатного (он иногда просвечивает)
+-- Шапка и выпадающий список используют цвета темы вместо Derma skin.
 function T.StyleComboFace(box)
     box:SetTextColor(T.Colors.text)
     box:SetFont("GeminiText")
+    box.UpdateColours = function(self) self:SetTextStyleColor(T.Colors.text) end
+    if IsValid(box.DropButton) then box.DropButton.Paint = function() end end
     function box:Paint(w, h)
         T.RBox(0, 0, w, h, math.min(T.Corner(), math.floor(h / 2)), T.Colors.input)
     end
     function box:PaintOver(w, h)
-        draw.SimpleText(self:GetText(), "GeminiText", 8, h / 2,
-            T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         draw.SimpleText("▾", "GeminiText", w - 8, h / 2,
             T.Colors.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
     end
-    -- Выпадающий список тоже темный, а не белая дерма
-    function box:OnMenuOpened(menu)
+    -- Выпадающий список тоже темный, а не белая дерма. В разных версиях
+    -- GMod пункты лежат либо прямо в меню, либо в его Canvas.
+    local function StyleMenu(menu)
         if not IsValid(menu) then return end
+        menu:SetMaxHeight(math.min(T.SZ(240), ScrH() * 0.45))
+        T.StyleScroll(menu)
         menu.Paint = function(_, w, h)
             T.RBox(0, 0, w, h, math.min(6, T.Corner()), T.Colors.card)
         end
-        for _, ch in ipairs(menu:GetChildren()) do
+        local children = {}
+        if menu.GetChildren then
+            for _, ch in ipairs(menu:GetChildren() or {}) do children[#children + 1] = ch end
+        end
+        if menu.GetCanvas and IsValid(menu:GetCanvas()) then
+            for _, ch in ipairs(menu:GetCanvas():GetChildren() or {}) do children[#children + 1] = ch end
+        end
+        for _, ch in ipairs(children) do
             if IsValid(ch) and ch.GetClassName and ch:GetClassName() == "DMenuOption" then
                 ch:SetTextColor(T.Colors.text)
                 ch:SetFont("GeminiSmall")
+                -- DButton.PerformLayout calls UpdateColours and replaces
+                -- SetTextColor with the active Derma skin's dark text.
+                ch.UpdateColours = function(self)
+                    self:SetTextStyleColor(T.Colors.text)
+                end
                 ch.hover = 0
                 ch.Paint = function(self, w, h)
                     self.hover = Lerp(FrameTime() * 12, self.hover or 0,
@@ -1317,10 +1346,18 @@ function T.StyleComboFace(box)
                         T.RBox(0, 0, w, h, 3, T.Mix(T.Colors.row,
                             T.Colors.accent, self.hover * 0.5))
                     end
-                    draw.SimpleText(self:GetText(), "GeminiSmall", 20, h / 2,
-                        T.Colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
             end
+        end
+        menu:InvalidateLayout(true)
+    end
+    function box:OnMenuOpened(menu)
+        StyleMenu(menu)
+        -- DComboBox populates its menu after opening on some branches.
+        if timer and timer.Simple then
+            timer.Simple(0, function()
+                if IsValid(menu) then StyleMenu(menu) end
+            end)
         end
     end
 end
@@ -1420,6 +1457,7 @@ function T.ButtonGrid(parent, defs, forceDark)
     grid:SetTall(T.SZ(32))
     grid.Paint = function() end
     grid.GeminiBtns = {}
+    local searchLabels = {}
     for _, d in ipairs(defs) do
         local b = T.AccentButton(grid, d.label)
         b.Secondary = d.secondary
@@ -1429,7 +1467,9 @@ function T.ButtonGrid(parent, defs, forceDark)
         if d.fn then b.DoClick = d.fn end
         if d.tip then T.Tooltip(b, d.tip) end
         grid.GeminiBtns[#grid.GeminiBtns + 1] = b
+        searchLabels[#searchLabels + 1] = tostring(d.label or "")
     end
+    grid.GeminiSearchText = table.concat(searchLabels, " ")
     grid.PerformLayout = function(self)
         local W = self:GetWide()
         if W <= 0 then return end

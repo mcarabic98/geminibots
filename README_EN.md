@@ -12,12 +12,15 @@ This addon replaces the static behavior of stock bots (`bot`) with a full AI: bo
 - **Gamemodes**: SWCS (tactics, flashes, molotovs, C4), Murder, HL2 deathmatch, NPCs and PvE.
 - **Allied orders**: follow, regroup, attack, hold or guard a point, board LVS vehicles and swap seats. Group orders and orders addressed by full nickname in RU/EN/UK/ES/PT.
 - **LVS vehicles**: drivers, gunners and passengers, teams and alliances, bot personalities and repairs. Driving uses local obstacle avoidance; automatic aircraft landing is not supported.
+- **Sandbox spawning**: bots spawn health, armor and ammo when needed, plus vanilla and addon vehicles from the spawn menu. Intervals, chance and limits are in Transport settings. Spawning a vehicle does not add driving AI for its base.
 - **Menu**: standalone window with dark/light themes and RU/EN/UK/ES/PT (auto from game language), accent, font and scale settings, remembered tab and scroll positions. Dependent settings are dimmed, and admin controls are locked for regular players.
 - **Custom FSM states**: drop-in files in `data/`, no addon edits needed.
 
 Details (in Russian for now): `docs/` — see [README.md](README.md) for the index.
 
 ## Requirements
+
+Spawning pools: `geminibots_spawn_entity_pool "class1,class2"` adds non-admin spawn-menu entities when supplies are not needed. `geminibots_spawn_vehicle_pool "Jeep,Airboat,lvs_class"` selects Vehicles IDs (case-insensitive) or SENT classes; empty selects vehicles automatically, including LVS. Other bases can be selected explicitly when they support standard SENT spawning. Sandbox permissions and limits apply. Defaults: 20 items / 3 vehicles globally, 2 items / 1 vehicle per bot; items expire after 90 seconds and unoccupied vehicles after 10 minutes. Spawning requires Sandbox or a derived gamemode.
 
 - Garry's Mod, a map **with a navmesh**.
 - Optional: ULX, SWCS, VJ Base / DrGBase, weapon packs.

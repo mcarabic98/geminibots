@@ -29,19 +29,35 @@ local function SendPolicy(ply, team, personality)
     net.SendToServer()
 end
 
-local function StyleMenu(menu)
+local function StyleMenu(menu, defer)
     local T = GeminiBots.Theme
     if not T or not IsValid(menu) then return end
     menu.Paint = function(_, w, h) T.RBox(0, 0, w, h, T.Corner(), T.Colors.card) end
-    for _, option in ipairs(menu:GetCanvas():GetChildren()) do
+    menu:SetMaxHeight(math.min(T.SZ(260), ScrH() * 0.5))
+    T.StyleScroll(menu)
+    local children = {}
+    if menu.GetChildren then
+        for _, option in ipairs(menu:GetChildren() or {}) do children[#children + 1] = option end
+    end
+    if menu.GetCanvas and IsValid(menu:GetCanvas()) then
+        for _, option in ipairs(menu:GetCanvas():GetChildren() or {}) do children[#children + 1] = option end
+    end
+    for _, option in ipairs(children) do
         if option.SetTextColor then
             option:SetTextColor(T.Colors.text)
             option:SetFont("GeminiSmall")
+            option.UpdateColours = function(self) self:SetTextStyleColor(T.Colors.text) end
             option.Paint = function(self, w, h)
                 T.RBox(0, 0, w, h, 3, self:IsHovered() and T.Colors.row or T.Colors.card)
             end
         end
-        if option.GetSubMenu and IsValid(option:GetSubMenu()) then StyleMenu(option:GetSubMenu()) end
+        if option.GetSubMenu and IsValid(option:GetSubMenu()) then StyleMenu(option:GetSubMenu(), false) end
+    end
+    menu:InvalidateLayout(true)
+    if defer ~= false and timer and timer.Simple then
+        timer.Simple(0, function()
+            if IsValid(menu) then StyleMenu(menu, false) end
+        end)
     end
 end
 

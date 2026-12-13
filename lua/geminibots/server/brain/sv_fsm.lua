@@ -43,6 +43,7 @@ function GeminiBots.FSM:SetState(bot, newStateName, ...)
     if newStateObj and newStateObj.Enter then
         newStateObj:Enter(bot, ...)
         GeminiBots:Debug("Бот %s перешел: %s -> %s", plyNick, oldState or "none", newStateName)
+        if GeminiBots.TraceBot then GeminiBots.TraceBot("states", bot, "%s -> %s", oldState or "none", newStateName) end
     else
         GeminiBots:Warn("Состояние %s не найдено для бота %s!", newStateName, plyNick)
     end
@@ -105,6 +106,7 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
                 end
                 if IsValid(foundTarget) then
                     bot.target = foundTarget
+                    if GeminiBots.TraceBot then GeminiBots.TraceBot("targets", bot, "%s #%d", foundTarget:GetClass(), foundTarget:EntIndex()) end
                     -- Уходим в бой — свежий сигнал расследования гасим, иначе
                     -- пинг-понг investigate→combat→idle→investigate
                     bot.investigatePos = nil
@@ -132,6 +134,7 @@ function GeminiBots.FSM:UpdateBot(bot, dt)
     if bot.allyOrder and bot.allyOrder.kind == "attack" and GeminiBots.LVS:OrderGoal(bot) then
         bot.target = bot.allyOrder.target
     end
+    if GeminiBots.Spawner then GeminiBots.Spawner:UpdateBot(bot) end
     if not bot.allyOrder and GeminiBots.Drones and GeminiBots.Drones:UpdateBot(bot) then return end
     if GeminiBots.LVS then GeminiBots.LVS:TryAcquire(bot) end
     if bot.state == "combat" and GeminiBots.LVS and GeminiBots.LVS.ShouldEvadeOnFoot

@@ -232,6 +232,8 @@ function M:ShouldEvadeOnFoot(bot)
     if not Active() or bot.ply:InVehicle() or not self:IsHostile(bot, target)
         or CurTime() < (bot.lvsEvadeCooldown or 0) then return false end
     if bot.ply:GetPos():DistToSqr(target:GetPos()) > 1400 ^ 2 then return false end
+    local attack = GetConVar and GetConVar("geminibots_attack_vehicles_onfoot")
+    if attack and attack:GetBool() and bot.ply:Health() > bot.ply:GetMaxHealth() * 0.25 then return false end
     local weapon = bot.ply:GetActiveWeapon()
     local class = IsValid(weapon) and string.lower(weapon:GetClass()) or ""
     if class:find("rpg", 1, true) or class:find("launcher", 1, true)

@@ -29,9 +29,13 @@ end
 local TABS = {
     { id = "main", ru = "Основные", uk = "Основні", es = "General", pt = "Geral", en = "Main", icon = "cog" },
     { id = "weapons", ru = "Оружие", uk = "Зброя", es = "Armas", pt = "Armas", en = "Weapons", icon = "gun" },
+    { id = "spawning", ru = "Спавн", uk = "Спавн", es = "Entidades", pt = "Entidades", en = "Spawning", icon = "package" },
     { id = "lvs", ru = "Транспорт", uk = "Транспорт", es = "Transporte", pt = "Transporte", en = "Transport", icon = "car" },
-    { id = "combat", ru = "Бой и движение", uk = "Бій і рух", es = "Combate", pt = "Combate", en = "Combat", icon = "bomb" },
+    { id = "combat", ru = "Бой", uk = "Бій", es = "Combate", pt = "Combate", en = "Combat", icon = "bomb" },
     { id = "admin", ru = "Админ", uk = "Адмін", es = "Admin", pt = "Admin", en = "Admin", icon = "shield" },
+    { id = "chat", ru = "Чат", uk = "Чат", es = "Chat", pt = "Chat", en = "Chat", icon = "chat" },
+    { id = "addons", ru = "Аддоны", uk = "Аддони", es = "Addons", pt = "Addons", en = "Addons", icon = "puzzle" },
+    { id = "debug", ru = "Отладка", uk = "Відладка", es = "Depuración", pt = "Depuração", en = "Debug", icon = "bug" },
     { id = "menu", ru = "Меню", uk = "Меню", es = "Interfaz", pt = "Interface", en = "Menu", icon = "palette" },
     { id = "about", ru = "Об аддоне", uk = "Про аддон", es = "Acerca de", pt = "Sobre", en = "About", icon = "info" },
 }
@@ -84,6 +88,10 @@ local function ShimForm(form)
             end
             b.btnLabel = tostring(label or "") .. " " .. v
         end
+        function b:SetValue(value)
+            self.GeminiValue = tostring(value or "")
+            RefreshLabel()
+        end
         RefreshLabel()
         b.DoClick = function()
             T.AskText(label, b.GeminiValue, false, nil, function(v)
@@ -103,11 +111,44 @@ local function FitForm(form)
     form:InvalidateLayout(true)
     local bottom = 12
     for _, ch in ipairs(form:GetChildren()) do
-        if IsValid(ch) then
+        if IsValid(ch) and ch:IsVisible() then
             bottom = math.max(bottom, (ch:GetY() or 0) + (ch:GetTall() or 0) + 4)
         end
     end
     form:SetTall(math.max(bottom + GeminiBots.Theme.SZ(24), 120))
+end
+
+local function SearchMatches(panel, needle)
+    local text = panel.GeminiSearchText
+    if text and string.find(GeminiBots.Theme.SearchLower(text), needle, 1, true) then
+        return true
+    end
+    for _, child in ipairs(panel:GetChildren() or {}) do
+        if IsValid(child) and SearchMatches(child, needle) then return true end
+    end
+    return false
+end
+
+-- Настройки не пересобираются при каждом символе: фильтр только скрывает
+-- строки уже построенной вкладки, поэтому значения и состояние контролов не
+-- сбрасываются. Имена конваров также входят в индекс поиска.
+local function ApplySettingsSearch(frame)
+    if not IsValid(frame) or not frame.GeminiCurrent then return end
+    local data = frame.GeminiForms and frame.GeminiForms[frame.GeminiCurrent]
+    if not data or not IsValid(data.form) then return end
+    local needle = GeminiBots.Theme.SearchLower(string.Trim(tostring(frame.GeminiSettingsSearch or "")))
+    local count = 0
+    for _, child in ipairs(data.form:GetChildren() or {}) do
+        if IsValid(child) then
+            local visible = needle == "" or SearchMatches(child, needle)
+            child:SetVisible(visible)
+            if visible then count = count + 1 end
+        end
+    end
+    if IsValid(frame.GeminiSearchEmpty) then frame.GeminiSearchEmpty:SetVisible(needle ~= "" and count == 0) end
+    data.form:InvalidateLayout(true)
+    FitForm(data.form)
+    if IsValid(data.scroll) then data.scroll:InvalidateLayout(true) end
 end
 
 local function BuildTab(frame, id)
@@ -134,6 +175,7 @@ local function BuildTab(frame, id)
     end
     RestoreAvailability(data.form)
     FitForm(data.form)
+    ApplySettingsSearch(frame)
     data.built = true
     if IsValid(bar) then
         data.scroll:InvalidateLayout(true)
@@ -207,6 +249,7 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         local l = T.SpacedLabel(form, T.SZ(22))
         l:DockMargin(0, T.SZ(#form:GetChildren() == 1 and 4 or 18), 0, T.SZ(4))
         l.GeminiText = text
+        l.GeminiSearchText = text
         l.GeminiFont = "GeminiHeader"
         l.GeminiAX = TEXT_ALIGN_LEFT
         l.GeminiX = 0
@@ -413,6 +456,7 @@ function GeminiBots.BuildMenuTabInner(frame, form)
         row:Dock(TOP)
         row:DockMargin(0, 0, 0, 6)
         row:SetTall(T.SZ(34))
+        row.GeminiSearchText = label .. " " .. name
         row.Paint = function(_, w, h)
             draw.SimpleText(label, "GeminiText", 0, h / 2, T.Colors.text,
                 TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -548,7 +592,7 @@ local function StartFitTimer(frame)
         end
         local cur = fr.GeminiCurrent
         if cur and fr.GeminiForms and fr.GeminiForms[cur] then
-            FitForm(fr.GeminiForms[cur].form)
+            ApplySettingsSearch(fr)
         end
     end)
 end
@@ -791,13 +835,14 @@ function GeminiBots.OpenSettings()
     end
 
     -- Сайдбар навигации
-    local nav = vgui.Create("DPanel", frame)
+    local nav = vgui.Create("DScrollPanel", frame)
     nav:Dock(LEFT)
-    nav:SetWide(T.SZ(180))
+    nav:SetWide(T.SZ(156))
     nav:DockMargin(8, 54, 0, 8)
     nav.Paint = function(_, w, h)
         T.RBox(0, 0, w, h, T.Corner(), T.Colors.header)
     end
+    T.SmoothScroll(nav)
     frame.GeminiNav = {}
 
     -- Контентная зона
@@ -805,6 +850,43 @@ function GeminiBots.OpenSettings()
     content:Dock(FILL)
     content:DockMargin(8, 54, 8, 8)
     content.Paint = function() end
+
+    local empty = T.MutedLabel(content, L{ru="Настройки не найдены", uk="Налаштування не знайдено", es="No se encontraron ajustes", pt="Nenhuma configuração encontrada", en="No settings found"})
+    empty:SetVisible(false)
+    frame.GeminiSearchEmpty = empty
+
+    local search = T.AccentButton(content, "")
+    search:SetZPos(-1)
+    search:Dock(TOP)
+    search:SetTall(T.SZ(30))
+    search.GeminiServerControls = false
+    search.Think = function(self)
+        self.btnLabel = L{ru="Поиск настроек", uk="Пошук налаштувань", es="Buscar ajustes", pt="Buscar configurações", en="Search settings"}
+            .. (frame.GeminiSettingsSearch and frame.GeminiSettingsSearch ~= "" and (": " .. frame.GeminiSettingsSearch) or "…")
+    end
+    search.DoClick = function()
+        local old = frame.GeminiSettingsSearch or ""
+        T.AskText(L{ru="Поиск настроек", uk="Пошук налаштувань", es="Buscar ajustes", pt="Buscar configurações", en="Search settings"}, old, false, nil, function(value)
+            frame.GeminiSettingsSearch = string.Trim(value or "")
+            local needle = T.SearchLower(frame.GeminiSettingsSearch)
+            local current, first = frame.GeminiCurrent, nil
+            for _, tab in ipairs(TABS) do
+                if not frame.GeminiForms[tab.id].built then BuildTab(frame, tab.id) end
+                local found = needle == "" or SearchMatches(frame.GeminiForms[tab.id].form, needle)
+                frame.GeminiNav[tab.id]:SetVisible(found)
+                if found and not first then first = tab.id end
+            end
+            local target = current
+            if needle ~= "" and not SearchMatches(frame.GeminiForms[current].form, needle) then target = first or current end
+            SwitchTab(frame, target)
+            ApplySettingsSearch(frame)
+        end)
+    end
+    search.DoRightClick = function()
+        frame.GeminiSettingsSearch = ""
+        for _, button in pairs(frame.GeminiNav) do button:SetVisible(true) end
+        ApplySettingsSearch(frame)
+    end
 
     frame.GeminiForms = {}
     frame.GeminiCurrent = nil
@@ -831,8 +913,8 @@ function GeminiBots.OpenSettings()
 
         local nb = vgui.Create("DButton", nav)
         nb:Dock(TOP)
-        nb:DockMargin(8, 8, 8, 0)
-        nb:SetTall(T.SZ(40))
+        nb:DockMargin(6, 5, 6, 0)
+        nb:SetTall(T.SZ(32))
         nb:SetText("")
         nb.activeTab = false
         nb.hover = 0
@@ -862,7 +944,7 @@ function GeminiBots.OpenSettings()
             end
             T.RBox(0, 0, w, h, T.Corner(), bg)
             self.GeminiForeground = T.ContrastColor(bg)
-            T.DrawSpaced(self.navLabel, "GeminiText", T.SZ(38), h / 2,
+            T.DrawSpaced(self.navLabel, "GeminiSmall", T.SZ(36), h / 2,
                 self.GeminiForeground, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1)
         end
         nb.DoClick = function()
@@ -881,9 +963,9 @@ function GeminiBots.OpenSettings()
             math.Clamp(y, 0, math.max(0, ScrH() - self:GetTall())))
         closeBtn:SetPos(self:GetWide() - closeBtn:GetWide(), 0)
         langBtn:SetPos(self:GetWide() - 94, 0)
-        nav:SetWide(T.SZ(180))
+        nav:SetWide(T.SZ(156))
         for _, nb in pairs(self.GeminiNav) do
-            nb:SetTall(T.SZ(40))
+            nb:SetTall(T.SZ(32))
             nb:InvalidateLayout(true)
         end
         self:InvalidateLayout(true)
@@ -905,6 +987,10 @@ function GeminiBots.CloseSettings()
     -- Диалог ввода закрываем первым (сам вернет курсор, мы заберем обратно)
     if IsValid(GeminiBots.AskFrame) then GeminiBots.AskFrame:Remove() end
     if IsValid(GeminiBots.MixerFrame) then GeminiBots.MixerFrame:Remove() end
+    if IsValid(GeminiBots.EntitiesFrame) then
+        GeminiBots.Theme.SaveWinPos("entities", GeminiBots.EntitiesFrame)
+        GeminiBots.EntitiesFrame:Remove()
+    end
     -- Курсор возвращаем игре (включали при открытии)
     gui.EnableScreenClicker(false)
     local fr = GeminiBots.SettingsFrame
@@ -955,6 +1041,11 @@ function GeminiBots.RefreshOpenWindows(relayout)
     if IsValid(ar) then
         if relayout and ar.Relayout then ar:Relayout() end
         if ar.ApplyLang then ar:ApplyLang() else ar:RefreshList() end
+    end
+    local entities = GeminiBots.EntitiesFrame
+    if IsValid(entities) then
+        if relayout and entities.Relayout then entities:Relayout() end
+        if entities.ApplyLang then entities:ApplyLang() end
     end
 end
 

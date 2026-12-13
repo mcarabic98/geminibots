@@ -104,3 +104,24 @@ ordinaryBar.cursor=57 ordinaryBar:OnMousePressed(MOUSE_LEFT)
 assert(cvs.geminibots_menu_corner:GetInt()==9,"ordinary slider did not snap while dragging")
 ordinaryBar:OnMouseReleased()
 print("UI dependencies, admin locks, slider steps, resets and scale release checks OK")
+
+-- DMenu reparents choices to Canvas; a later layout applies the Derma
+-- skin's text colour again unless UpdateColours is overridden as well.
+local canvas=vgui.Create("DPanel")
+local option=vgui.Create("DMenuOption",canvas)
+function option:GetClassName() return "DMenuOption" end
+function option:SetTextStyleColor(color) self.styleColor=color end
+local menu=vgui.Create("DMenu")
+function menu:GetCanvas() return canvas end
+function menu:GetVBar() return nil end
+function menu:SetMaxHeight(height) self.maxHeight=height end
+function menu:InvalidateLayout() option:UpdateColours() end
+function canvas:DockPadding() end
+local combo=vgui.Create("DComboBox")
+T.StyleComboFace(combo)
+combo:OnMenuOpened(menu)
+assert(option.styleColor==T.Colors.text,"Canvas option lost theme text colour during layout")
+assert(menu.maxHeight==240,"long dropdown has no compact scroll limit")
+assert(T.SearchLower("БРОНЯ ЇЖА")=="броня їжа","Cyrillic search is case sensitive")
+assert(particleToggle.GeminiSearchText:find("geminibots_menu_particles_accent",1,true),"setting search omits ConVar names")
+print("Dropdown Canvas styling, layout colour, height limit and Cyrillic search checks OK")

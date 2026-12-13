@@ -8,6 +8,18 @@
 
 GeminiBots = GeminiBots or {}
 
+function GeminiBots.TraceBot(category, bot, fmt, ...)
+    local cv = GetConVar("geminibots_debug_" .. category)
+    if not cv or not cv:GetBool() then return end
+    local name = bot and IsValid(bot.ply) and bot.ply:Nick() or "?"
+    local filter = GetConVar("geminibots_debug_bot")
+    filter = filter and string.lower(filter:GetString()) or ""
+    if filter ~= "" and not string.find(string.lower(name), filter, 1, true) then return end
+    local msg = string.format("[%s] %s: %s", category, name, string.format(fmt, ...))
+    print("[GeminiBots] " .. msg)
+    if GeminiBots.FileLog then GeminiBots.FileLog(category, "%s", msg) end
+end
+
 local LOG_DIR = "geminibots/logs"
 local LOG_FILE = LOG_DIR .. "/debug.log"
 

@@ -49,3 +49,48 @@ local ordinary={valid=true,IsAdmin=function() return false end,IsSuperAdmin=func
 commands.geminibots_weapon_dump(ordinary,nil,{})
 assert(not writes['geminibots/weapon_dump.txt'], 'non-admin wrote server dump')
 print('Loadout class validation, batch persistence, request limits and dump permissions OK')
+
+-- A transient NULL from Give must not blacklist a class for every bot.
+local inventory, attempts = {}, {}
+local bot={valid=true,GetWeapons=function() return inventory end,
+    GetWeapon=function(_,class) return inventory[class] end,
+    Give=function(_,class) attempts[class]=(attempts[class] or 0)+1 return nil end}
+M.Broken={}
+assert(not M:SafeGive(bot,'weapon_swcs_ssg08'))
+assert(not M.Broken.weapon_swcs_ssg08,'NULL Give permanently blacklisted SWCS')
+assert(not M:SafeGive(bot,'weapon_swcs_ssg08'))
+assert(attempts.weapon_swcs_ssg08==2,'transient failure prevented retry')
+local owned={valid=true}
+inventory.weapon_swcs_ssg08=owned
+assert(M:SafeGive(bot,'weapon_swcs_ssg08')==owned,'existing weapon was not reused')
+assert(attempts.weapon_swcs_ssg08==2,'duplicate Give attempted for owned weapon')
+inventory={}
+bot.Give=function() error('SWEP initialization failed') end
+assert(not M:SafeGive(bot,'weapon_bad'))
+assert(M.Broken.weapon_bad,'real SWEP exception was not quarantined')
+
+-- Equip must replace a failed primary from the enabled pool in this spawn.
+math.Clamp=function(v,a,b) return math.max(a,math.min(b,v)) end
+table.Copy=function(t) local copy={} for k,v in pairs(t) do copy[k]=v end return copy end
+GeminiBots.Config={Loadout={Enabled=true,MinWeapons=1,MaxWeapons=1,StripDefaultWeapons=true}}
+M.Pool={'weapon_swcs_ssg08','weapon_working'}
+M.Active={weapon_swcs_ssg08=true,weapon_working=true}
+M.GetWeaponType=function() return 'sniper' end
+M.Broken={}
+local working={valid=true,GetClass=function() return 'weapon_working' end,
+    GetPrimaryAmmoType=function() return -1 end,GetSecondaryAmmoType=function() return -1 end}
+bot.IsBot=function() return true end
+bot.Nick=function() return 'test bot' end
+bot.StripWeapons=function() inventory={} end
+bot.StripAmmo=function() end
+bot.SelectWeapon=function(_,class) bot.selected=class end
+bot.Give=function(_,class)
+    if class=='weapon_working' then inventory[class]=working return working end
+end
+local random=math.random
+math.random=function(a,b) return b or a end -- retain pool order during shuffle
+M:EquipBot(bot)
+math.random=random
+assert(bot.selected=='weapon_working','failed primary was not replaced from enabled pool')
+assert(not M.Broken.weapon_swcs_ssg08,'equip blacklisted a transient failure')
+print('Transient Give failures, owned weapons, SWEP exceptions and loadout replacement checks OK')

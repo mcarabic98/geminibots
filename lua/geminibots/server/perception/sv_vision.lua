@@ -28,6 +28,10 @@ function GeminiBots.Vision:IsValidTarget(bot, ent)
         return GeminiBots.LVS:IsHostile(bot, ent)
     end
 
+    if GeminiBots.VehicleTargets and GeminiBots.VehicleTargets:IsVehicle(ent) then
+        return GeminiBots.VehicleTargets:IsHostile(bot, ent)
+    end
+
     -- Дроны Drones Rewrite и их манки-цели: на каждый дрон навешано 6
     -- npc_bullseye-приманок (не solid, часть невидима). Через generic-NPC
     -- адаптер бот вечно лочился в combat на невидимую приманку
@@ -94,6 +98,10 @@ end
 -- мгновение, потом idle, по кругу
 function GeminiBots.Vision:IsEntAlive(ent)
     if not IsValid(ent) then return false end
+    if GeminiBots.VehicleTargets and GeminiBots.VehicleTargets:IsVehicle(ent)
+        and not (GeminiBots.LVS and GeminiBots.LVS:IsVehicle(ent)) then
+        return not (ent.IsDestroyed and ent:IsDestroyed())
+    end
     if GeminiBots.LVS and GeminiBots.LVS:IsVehicle(ent) then
         return GeminiBots.LVS:IsAlive(ent)
     end
@@ -108,11 +116,14 @@ end
 -- Разрешен ли класс сущности режимом целей (both/pve/players/npcs)
 function GeminiBots.Vision:CanTargetClass(bot, ent)
     if not IsValid(ent) then return false end
-    if ent.IS_DRR and GeminiBots.Drones then
-        return GeminiBots.Drones:IsHostileDrone(bot, ent)
-    end
     if GeminiBots.LVS and GeminiBots.LVS:IsVehicle(ent) then
         return GeminiBots.LVS:IsHostile(bot, ent)
+    end
+    if GeminiBots.VehicleTargets and GeminiBots.VehicleTargets:IsVehicle(ent) then
+        return GeminiBots.VehicleTargets:IsHostile(bot, ent)
+    end
+    if ent.IS_DRR and GeminiBots.Drones then
+        return GeminiBots.Drones:IsHostileDrone(bot, ent)
     end
     local cfg = GeminiBots.Config
     local mode = cfg and cfg.Targeting and cfg.Targeting.Mode or "both"
@@ -146,7 +157,10 @@ function GeminiBots.Vision:HasLineOfSight(bot, target)
         mask = MASK_SHOT
     })
 
-    if trHead.Entity == target or trHead.Fraction >= 0.98 then
+    local vehicles = GeminiBots.VehicleTargets
+    local vehicle = vehicles and vehicles:IsVehicle(target)
+    if trHead.Entity == target or trHead.Fraction >= 0.98
+        or (vehicle and vehicles:BelongsTo(trHead.Entity, target)) then
         if not IsSmokeBlocked(eyePos, targetHead) then
             return true, targetHead
         end
@@ -160,7 +174,8 @@ function GeminiBots.Vision:HasLineOfSight(bot, target)
         mask = MASK_SHOT
     })
 
-    if trCenter.Entity == target or trCenter.Fraction >= 0.98 then
+    if trCenter.Entity == target or trCenter.Fraction >= 0.98
+        or (vehicle and vehicles:BelongsTo(trCenter.Entity, target)) then
         if not IsSmokeBlocked(eyePos, targetCenter) then
             return true, targetCenter
         end
@@ -337,7 +352,10 @@ function GeminiBots.Vision:FindBestTarget(bot)
     local candidates = {}
     if wantPlayers then
         for _, ply in ipairs(GeminiBots:AllPlayersCached()) do
-            table.insert(candidates, ply)
+            local root = GeminiBots.VehicleTargets and GeminiBots.VehicleTargets:RootOf(ply)
+            if not root or not GeminiBots.VehicleTargets:IsHostile(bot, root) then
+                table.insert(candidates, ply)
+            end
         end
     end
     if wantNPCs then
@@ -360,6 +378,9 @@ function GeminiBots.Vision:FindBestTarget(bot)
     end
     if GeminiBots.LVS then
         GeminiBots.LVS:AllHostile(bot, botPos, (cfg and cfg.VisionRange) or 2500, candidates)
+    end
+    if GeminiBots.VehicleTargets then
+        GeminiBots.VehicleTargets:AllHostile(bot, botPos, (cfg and cfg.VisionRange) or 2500, candidates)
     end
 
     local bestPlayer, bestPlayerDist = nil, math.huge

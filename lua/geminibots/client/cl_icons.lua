@@ -17,6 +17,10 @@ T.IconMaterials = {
     shield = Material("geminibots/lucide/shield-check.png", "smooth mips"),
     palette = Material("geminibots/lucide/palette.png", "smooth mips"),
     info = Material("geminibots/lucide/info.png", "smooth mips"),
+    package = Material("geminibots/lucide/package.png", "smooth mips"),
+    puzzle = Material("geminibots/lucide/puzzle.png", "smooth mips"),
+    bug = Material("geminibots/lucide/bug.png", "smooth mips"),
+    chat = Material("geminibots/lucide/message-circle.png", "smooth mips"),
     logo = Material("geminibots/lucide/user-round.png", "smooth mips"),
 }
 local materials = T.IconMaterials

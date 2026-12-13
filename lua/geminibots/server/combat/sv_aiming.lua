@@ -49,7 +49,9 @@ function GeminiBots.Aiming:CalculateAimAngles(bot, target)
     -- 1. Выбор точки попадания (голова или торс)
     local aimPos = target:WorldSpaceCenter()
 
-    if bot.aimHead then
+    local vehicle = (GeminiBots.LVS and GeminiBots.LVS:IsVehicle(target))
+        or (GeminiBots.VehicleTargets and GeminiBots.VehicleTargets:IsVehicle(target))
+    if bot.aimHead and not vehicle then
         local okH, headPos = pcall(function() return target:EyePos() end)
         if okH and headPos then aimPos = headPos end
     end
